@@ -2,6 +2,13 @@
 
 All notable changes to **AlphaCloudSync** are documented in this file.
 
+## [1.2.12] - 2026-12-04
+### Changed
+- **Bounded parallel Google Drive uploads:** Turbo now allows four file transfers at once with a 64 MiB Drive chunk; Balanced allows three transfers with 32 MiB chunks; Eco remains one transfer for low-bandwidth use.
+- **Honest transfer ETA scope:** the live status labels rclone's estimate as the ETA for the current folder because folder jobs are processed sequentially and rclone does not provide the whole batch's remaining time.
+### Fixed
+- **Restart reconciliation coverage:** added a local rclone integration check that confirms a rerun skips a complete file and replaces an incomplete file. It verifies file-level reconciliation and does not claim to resume a partial Google Drive upload session at the same byte offset.
+
 ## [1.2.11] - 2026-11-27
 ### Fixed
 - **Live activity queue order:** the active transfer stays at the top, queued files follow it, completed uploads remain below the queue, and saved preview rows are kept after live activity. A preview row is moved into the live queue when a real transfer for that file begins.

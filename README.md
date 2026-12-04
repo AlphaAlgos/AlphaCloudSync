@@ -240,10 +240,10 @@ winget install AlphaAlgorithms.AlphaCloudSync
 
 ---
 
-## Verify Everything Yourself (`25 / 25` Automated Tests & Benchmarks)
+## Verify Everything Yourself (`30 / 30` Automated Tests & Benchmarks)
 
 ```powershell
-# Run all 25 automated release-gate, SHA-256 fail-closed, filter-aware data-loss guard, mount PID guard, instant startup, 345-key i18n, real rclone & WinFsp tests
+# Run all 30 automated release-gate, SHA-256 fail-closed, filter-aware data-loss guard, mount PID guard, instant startup, 438-key i18n, real rclone & WinFsp tests
 powershell -NoProfile -ExecutionPolicy Bypass -File .\tests\run-tests.ps1
 
 # Run the reproducible performance & RAM benchmark harness
