@@ -2,6 +2,12 @@
 
 All notable changes to **AlphaCloudSync** are documented in this file.
 
+## [Unreleased]
+### Changed
+- **Unified Authenticode signing path (`build/Sign-Artifact.ps1`):** both the portable EXE and the Setup installer now sign through one helper that resolves and validates the certificate, prefers `signtool.exe` (SHA-256 + RFC 3161 timestamp), falls back to the built-in `Set-AuthenticodeSignature` when the Windows SDK is missing, and verifies the resulting signature before the build reports success. Unsigned builds now emit an explicit warning about Windows Smart App Control blocking the binary.
+### Added
+- **`docs/CODE_SIGNING.md`:** root-cause analysis of the Smart App Control block, verified immediate workarounds, and the code-signing options (SignPath Foundation for open source, Azure Artifact Signing, OV/EV certificates) with the exact signing commands.
+
 ## [1.2.11] - 2026-11-27
 ### Fixed
 - **Live activity queue order:** the active transfer stays at the top, queued files follow it, completed uploads remain below the queue, and saved preview rows are kept after live activity. A preview row is moved into the live queue when a real transfer for that file begins.

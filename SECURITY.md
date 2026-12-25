@@ -18,10 +18,11 @@
    - **Delete Cap:** Applies `--max-delete 200` on destructive sync runs.
    - **Overwrite-Protected Safe Restore:** Automatically copies any local file about to be overwritten during Restore into `%LOCALAPPDATA%\AlphaCloudSync\restore-backups\`.
    - **Drive Trash Confirmation:** Emptying Google Drive Trash requires explicit confirmation by typing `EMPTY`.
-6. **Authenticode & SmartScreen Transparency:**
-   - Community open-source releases of `AlphaCloudSync.exe` are currently **unsigned** (no commercial EV code-signing certificate yet), which may trigger Windows SmartScreen on first launch.
+6. **Authenticode, Smart App Control & SmartScreen Transparency:**
+   - Community open-source releases of `AlphaCloudSync.exe` are currently **unsigned** (no commercial EV code-signing certificate yet), which may trigger Windows SmartScreen on first launch and — on devices where **Smart App Control** is enforcing — will cause the binary to be **blocked outright**.
    - Users can independently verify binary integrity via `SHA256SUMS.txt` or build locally from source via `.\build\build-release.ps1`.
-   - Maintainers with a code-signing certificate can sign release builds via `.\build\build-release.ps1 -SignCertThumbprint <THUMBPRINT>` (or setting `ALPHACLOUDSYNC_CERT_THUMBPRINT`), which invokes `signtool.exe` with SHA-256 and RFC 3161 timestamping.
+   - Maintainers with a code-signing certificate can sign release builds via `.\build\build-release.ps1 -SignCertThumbprint <THUMBPRINT>` (or setting `ALPHACLOUDSYNC_CERT_THUMBPRINT`). Signing goes through `build/Sign-Artifact.ps1`, which prefers `signtool.exe` (SHA-256 + RFC 3161 timestamp) and falls back to the built-in `Set-AuthenticodeSignature` when the Windows SDK is absent, then verifies the signature before the build succeeds.
+   - Full root-cause analysis, immediate workarounds, and certificate options (SignPath Foundation for OSS, Azure Artifact Signing, OV/EV certificates) are documented in [`docs/CODE_SIGNING.md`](docs/CODE_SIGNING.md).
 7. **Local Credentials & Loopback OAuth Only:**
    - Google OAuth runs via `rclone`'s local `127.0.0.1` loopback redirect directly between your browser, `rclone`, and Google (served with a local Obsidian Dark HTML confirmation template).
    - OAuth refresh tokens remain strictly inside your local `rclone.conf` under `%APPDATA%\rclone\` and are never transmitted to any third-party server.

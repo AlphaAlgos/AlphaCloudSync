@@ -130,18 +130,11 @@ try {
 $certThumb = if (-not [string]::IsNullOrWhiteSpace($SignCertThumbprint)) { $SignCertThumbprint } else { $env:ALPHACLOUDSYNC_CERT_THUMBPRINT }
 $signedStatus = "Unsigned (Open-Source Community Build -- SHA-256 Verified)"
 if (-not [string]::IsNullOrWhiteSpace($certThumb)) {
-    $signTool = Get-ChildItem -Path "C:\Program Files (x86)\Windows Kits\10\bin" -Filter "signtool.exe" -Recurse -ErrorAction SilentlyContinue |
-        Where-Object { $_.FullName -match '\\x64\\signtool\.exe$' } | Select-Object -First 1 -ExpandProperty FullName
-    if ($signTool) {
-        & $signTool sign /fd SHA256 /sha1 $certThumb /tr "http://timestamp.digicert.com" /td SHA256 $OutExe
-        if ($LASTEXITCODE -eq 0) {
-            $signedStatus = "Authenticode Signed (SHA-256 + RFC3161 Timestamp)"
-        } else {
-            throw "signtool.exe failed with ExitCode=$LASTEXITCODE"
-        }
-    } else {
-        Write-Warning "ALPHACLOUDSYNC_CERT_THUMBPRINT was specified but signtool.exe was not found."
-    }
+    . (Join-Path $PSScriptRoot "Sign-Artifact.ps1")
+    $signResult = Invoke-AlphaAuthenticodeSign -FilePath $OutExe -Thumbprint $certThumb
+    $signedStatus = "Authenticode Signed (SHA-256 + RFC3161 Timestamp) -- $($signResult.Subject)"
+} else {
+    Write-Warning "Unsigned build. Windows Smart App Control (enforcement mode) will BLOCK this file and SmartScreen will warn every user. See docs/CODE_SIGNING.md."
 }
 
 $exeInfo = Get-Item -LiteralPath $OutExe
