@@ -254,9 +254,12 @@ $timer.Add_Tick({
                     $fName = ($Matches[1].Trim() -replace ([char]0x2026), '...'); $fPct = $Matches[2]; $fSpd = $Matches[4].Trim()
                     $displaySpeed = $fSpd
                     if ($displaySpeed -match '^0(?:\.0+)?\s*(?:B/s|Bytes/s)$') { $displaySpeed = "" }
-                    if ([int]$fPct -lt 100) {
+                    # rclone's byte counter may reach 100% before Drive commits every file.
+                    # Keep the row active until the authoritative Copied/Updated log arrives.
+                    if ([int]$fPct -lt 100 -or -not $script:ActiveProcess.HasExited) {
                         $activeUploading++
-                        Add-FileActivityRow -State (L "feedStateUploading") -FileName "$($script:CurrentFolder)/$fName" -Details $(if ($displaySpeed) { Wrap-Ltr $displaySpeed } else { "" }) -TargetRemote $syncRem -Priority 0 -FromStats -ProgressPct ([double]$fPct)
+                        $displayPct = [math]::Min(99.9, [double]$fPct)
+                        Add-FileActivityRow -State (L "feedStateUploading") -FileName "$($script:CurrentFolder)/$fName" -Details $(if ($displaySpeed) { Wrap-Ltr $displaySpeed } else { "" }) -TargetRemote $syncRem -Priority 0 -FromStats -ProgressPct $displayPct
                     } else {
                         Add-FileActivityRow -State (L "feedStateUploaded") -FileName "$($script:CurrentFolder)/$fName" -Details $(if ($displaySpeed) { Wrap-Ltr $displaySpeed } else { "" }) -TargetRemote $syncRem -Priority 1 -FromStats -ProgressPct 100
                     }
@@ -283,6 +286,10 @@ $timer.Add_Tick({
                 $shownCnt = if ($script:LastBatchMode -in @("DryRun","RestorePreview")) { $rt.PreviewCount } else { $rt.UploadedCount }
                 $rt.CountersText = LF "countersProgress" @($shownCnt, $activeUploading)
             }
+
+            # Total bytes are not proof that Drive has committed all uploads. Keep
+            # folder and batch progress below 100 until rclone exits successfully.
+            if (-not $script:ActiveProcess.HasExited -and $folderPct -ge 100.0) { $folderPct = 99.9 }
 
             if ($folderPct -ge 0) {
                 $overallPct = Compute-OverallBatchProgress -CompletedWeight $script:BatchCompletedWeight -CurrentWeight $script:BatchCurrentWeight -TotalWeight $script:BatchTotalWeight -CurrentFolderPct $folderPct

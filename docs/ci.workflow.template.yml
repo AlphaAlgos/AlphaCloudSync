@@ -1,0 +1,46 @@
+name: Windows CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify-and-build:
+    name: Verify Tests & Build Portable EXE
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install rclone for integration tests
+        shell: pwsh
+        run: |
+          if (-not (Get-Command rclone -ErrorAction SilentlyContinue)) {
+            winget install --id Rclone.Rclone --exact --accept-source-agreements --accept-package-agreements --silent
+          }
+
+      - name: Run automated verification suite
+        shell: powershell
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File .\tests\run-tests.ps1
+
+      - name: Build standalone Windows executable
+        shell: powershell
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File .\build\build-release.ps1
+
+      - name: Upload unsigned build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: AlphaCloudSync-unsigned-x64
+          path: |
+            dist/AlphaCloudSync.exe
+            dist/SHA256SUMS.txt
+          if-no-files-found: error

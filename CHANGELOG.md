@@ -2,11 +2,18 @@
 
 All notable changes to **AlphaCloudSync** are documented in this file.
 
-## [Unreleased]
+## [1.2.12] - 2026-12-25
 ### Changed
+- **Bounded parallel Google Drive uploads:** Turbo now allows four file transfers at once with a 64 MiB Drive chunk; Balanced allows three transfers with 32 MiB chunks; Eco remains one transfer for low-bandwidth use.
+- **Honest transfer ETA scope:** the live status labels rclone's estimate as the ETA for the current folder because folder jobs are processed sequentially and rclone does not provide the whole batch's remaining time.
 - **Unified Authenticode signing path (`build/Sign-Artifact.ps1`):** both the portable EXE and the Setup installer now sign through one helper that resolves and validates the certificate, prefers `signtool.exe` (SHA-256 + RFC 3161 timestamp), falls back to the built-in `Set-AuthenticodeSignature` when the Windows SDK is missing, and verifies the resulting signature before the build reports success. Unsigned builds now emit an explicit warning about Windows Smart App Control blocking the binary.
+- **Collapsible startup stage list (`src/AlphaCloudSyncLauncher.cs`):** added a compact toggle button on the startup splash card so users can collapse or expand the 5 startup stages while initialization continues.
 ### Added
 - **`docs/CODE_SIGNING.md`:** root-cause analysis of the Smart App Control block, verified immediate workarounds, and the code-signing options (SignPath Foundation for open source, Azure Artifact Signing, OV/EV certificates) with the exact signing commands.
+- **GitHub Actions Windows CI template (`docs/ci.workflow.template.yml`):** ready-to-activate workflow running the `31/31` automated test suite and building `dist/AlphaCloudSync.exe` + `dist/SHA256SUMS.txt` on `windows-latest` with artifact upload for SignPath readiness (copy to `.github/workflows/ci.yml` once the `workflow` OAuth scope is granted).
+### Fixed
+- **Restart reconciliation coverage (`T30`):** added a local rclone integration check that confirms a rerun skips a complete file and replaces an incomplete file. It verifies file-level reconciliation and does not claim to resume a partial Google Drive upload session at the same byte offset.
+- **Drive commit progress gate (`T31`):** keeps per-file and folder progress below `100%` (capped at `99.9%`) while `rclone` is still active, waiting until `rclone` confirms the Drive commit and exits before marking completion.
 
 ## [1.2.11] - 2026-11-27
 ### Fixed
