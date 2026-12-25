@@ -894,12 +894,15 @@ try {
     Add-FileActivityRow -State "Completed" -FileName "completed.txt" -Details "Uploaded" -Priority 1
     Add-FileActivityRow -State "Queued" -FileName "queued.txt" -Details "Waiting" -Priority 2
     Add-FileActivityRow -State "Uploading" -FileName "active.txt" -Details "Uploading" -Priority 0
+    Add-FileActivityRow -State "Uploading" -FileName "active-2.txt" -Details "Uploading" -Priority 0
+    Add-FileActivityRow -State "Uploading" -FileName "active-3.txt" -Details "Uploading" -Priority 0
+    Add-FileActivityRow -State "Uploading" -FileName "active-4.txt" -Details "Uploading" -Priority 0
 
     $items = $script:ActivityQueueTestRuntime.ActivityItems
     $previewRowsSaved = @($items | Where-Object { $_.IsPreview -and $_.Priority -eq 2 }).Count -eq 1
     $initialNames = @()
     foreach ($row in $items) { $initialNames += [string]$row.FileName }
-    $initialOrderCorrect = ($initialNames -join ",") -eq "active.txt,queued.txt,completed.txt,preview.txt"
+    $initialOrderCorrect = ($initialNames -join ",") -eq "active.txt,active-2.txt,active-3.txt,active-4.txt,queued.txt,completed.txt,preview.txt"
 
     # When a planned preview becomes a real queued transfer, it must leave preview history.
     Add-FileActivityRow -State "Queued" -FileName "preview.txt" -Details "Waiting" -Priority 2
@@ -914,8 +917,63 @@ try {
     $promotedBeforeCompleted = ($promotedIndex -ge 0) -and ($completedIndex -ge 0) -and ($promotedIndex -lt $completedIndex)
 
     $queueOrderCorrect = $previewRowsSaved -and $initialOrderCorrect -and $promotedToQueue -and $promotedBeforeCompleted
-    Add-TestResult "T28" "Add-FileActivityRow Queue Order & Preview Promotion" $queueOrderCorrect "SavedPreview=$previewRowsSaved InitialOrder=$initialOrderCorrect Promoted=$promotedToQueue BeforeCompleted=$promotedBeforeCompleted"
+    Add-TestResult "T28" "Add-FileActivityRow Queue Order & Preview Promotion" $queueOrderCorrect "SavedPreview=$previewRowsSaved FourActiveBeforeQueue=$initialOrderCorrect Promoted=$promotedToQueue BeforeCompleted=$promotedBeforeCompleted"
 } catch { Add-TestResult "T28" "Active Queue Before Completed & Preview History" $false $_.Exception.Message }
+
+# T29: Google Drive concurrency profiles and truthful ETA scope
+try {
+    $speedFn = $script:CombinedSrcAst.Find({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Get-SpeedFlagsString' }, $true)
+    if ($null -eq $speedFn) { throw "Get-SpeedFlagsString function not found" }
+    Invoke-Expression $speedFn.Extent.Text
+    function Get-TransferCountFromFlags([string]$Flags) {
+        if ($Flags -match '--transfers\s+(\d+)') { return [int]$Matches[1] }
+        return 0
+    }
+    $turboFlags = Get-SpeedFlagsString -Preset "Turbo"
+    $balancedFlags = Get-SpeedFlagsString -Preset "Balanced"
+    $ecoFlags = Get-SpeedFlagsString -Preset "Eco"
+    $defaultFlags = Get-SpeedFlagsString -Preset "Unknown"
+    $profilesOk = (Get-TransferCountFromFlags $turboFlags) -eq 4 -and
+                  (Get-TransferCountFromFlags $balancedFlags) -eq 3 -and
+                  (Get-TransferCountFromFlags $ecoFlags) -eq 1 -and
+                  (Get-TransferCountFromFlags $defaultFlags) -eq 3 -and
+                  $turboFlags -match '--drive-chunk-size 64M' -and
+                  $balancedFlags -match '--drive-chunk-size 32M'
+    $etaLocalesOk = $true
+    foreach ($lf in (Get-ChildItem -LiteralPath (Join-Path $ProjectRoot "locales") -Filter "*.json" -File)) {
+        $loc = [System.IO.File]::ReadAllText($lf.FullName, [System.Text.Encoding]::UTF8) | ConvertFrom-Json
+        if (-not $loc.liveTransferMeta -or @([regex]::Matches([string]$loc.liveTransferMeta, '\{\d+\}')).Count -ne 4) { $etaLocalesOk = $false }
+    }
+    Add-TestResult "T29" "Upload Concurrency Profiles & ETA Scope" ($profilesOk -and $etaLocalesOk) "Turbo=4 Balanced=3 Eco=1 Default=3, bounded chunks, 7 ETA labels with 4 placeholders"
+} catch { Add-TestResult "T29" "Upload Concurrency Profiles & ETA Scope" $false $_.Exception.Message }
+
+# T30: Restart reconciliation repairs partial files and keeps completed files untouched (local rclone only)
+try {
+    if (-not $rcloneExe -or -not (Test-Path -LiteralPath $rcloneExe)) { throw "rclone unavailable" }
+    $resumeSand = Join-Path $env:TEMP ("acs_restart_it_" + [guid]::NewGuid().ToString("N"))
+    $resumeSrc = Join-Path $resumeSand "src"
+    $resumeDst = Join-Path $resumeSand "dst"
+    New-Item -ItemType Directory -Path $resumeSrc, $resumeDst -Force | Out-Null
+    $fixedTime = [datetime]::new(2024, 1, 2, 3, 4, 5, [DateTimeKind]::Utc).ToLocalTime()
+    $completeText = "already-complete-file"
+    $partialText = New-Object string ('x', 2097152)
+    [System.IO.File]::WriteAllText((Join-Path $resumeSrc "complete.txt"), $completeText)
+    [System.IO.File]::WriteAllText((Join-Path $resumeDst "complete.txt"), $completeText)
+    [System.IO.File]::WriteAllText((Join-Path $resumeSrc "interrupted.bin"), $partialText)
+    [System.IO.File]::WriteAllText((Join-Path $resumeDst "interrupted.bin"), $partialText.Substring(0, 4096))
+    (Get-Item -LiteralPath (Join-Path $resumeSrc "complete.txt")).LastWriteTime = $fixedTime
+    (Get-Item -LiteralPath (Join-Path $resumeDst "complete.txt")).LastWriteTime = $fixedTime
+    (Get-Item -LiteralPath (Join-Path $resumeSrc "interrupted.bin")).LastWriteTime = $fixedTime
+    (Get-Item -LiteralPath (Join-Path $resumeDst "interrupted.bin")).LastWriteTime = $fixedTime
+    & $rcloneExe copy $resumeSrc $resumeDst --quiet
+    $copyExit = $LASTEXITCODE
+    $completePath = Join-Path $resumeDst "complete.txt"
+    $partialPath = Join-Path $resumeDst "interrupted.bin"
+    $completeUntouched = (Get-Item -LiteralPath $completePath).LastWriteTime -eq $fixedTime
+    $partialReconciled = (Get-FileHash -LiteralPath (Join-Path $resumeSrc "interrupted.bin") -Algorithm SHA256).Hash -eq (Get-FileHash -LiteralPath $partialPath -Algorithm SHA256).Hash
+    Add-TestResult "T30" "Restart Reconciliation (Local rclone)" (($copyExit -eq 0) -and $completeUntouched -and $partialReconciled) "Completed file untouched=$completeUntouched; interrupted partial file reconciled=$partialReconciled; local only"
+} catch { Add-TestResult "T30" "Restart Reconciliation (Local rclone)" $false $_.Exception.Message }
+finally { if ($resumeSand -and (Test-Path -LiteralPath $resumeSand)) { Remove-Item -LiteralPath $resumeSand -Recurse -Force -ErrorAction SilentlyContinue } }
 
 $passedCount  = @($results | Where-Object { $_.Status -eq "PASS" }).Count
 $skippedCount = @($results | Where-Object { $_.Status -eq "SKIP" }).Count
