@@ -109,6 +109,7 @@ $script:StartupUpdateWebClient = $null
 $script:StartupUpdateTask = $null
 $script:StartupUpdateStartUtc = [datetime]::UtcNow
 if ($Action -eq "GUI") {
+    Sync-WindowsUninstallVersion
     try {
         $script:StartupUpdateWebClient = New-Object System.Net.WebClient
         $script:StartupUpdateWebClient.Encoding = [System.Text.Encoding]::UTF8

@@ -1349,14 +1349,30 @@ $script:DarkControlStylesXaml = @"
 $reader = New-Object System.Xml.XmlNodeReader $xaml
 $window = [Windows.Markup.XamlReader]::Load($reader)
 
-if ($null -ne $script:AppLogoPngSource) { $window.Icon = $script:AppLogoPngSource }
-elseif ($null -ne $script:AppIconSource) { $window.Icon = $script:AppIconSource }
+if ($null -ne $script:AppIconSource) { $window.Icon = $script:AppIconSource }
+elseif ($null -ne $script:AppLogoPngSource) { $window.Icon = $script:AppLogoPngSource }
 
-$window.Add_SourceInitialized({
+$script:ApplyMainTaskbarIdentity = {
     try {
         $hwnd = (New-Object System.Windows.Interop.WindowInteropHelper $window).Handle
-        [AlphaWinShellHelper]::ApplyTaskbarIdentity($hwnd, "AlphaAlgorithms.AlphaCloudSync", $AppIconPath, $(if ($AppLaunchExe) { $AppLaunchExe } else { "" }), "AlphaCloudSync")
+        $icoTarget = if (Test-Path -LiteralPath $StableAppIconPath) { $StableAppIconPath } else { $AppIconPath }
+        [AlphaWinShellHelper]::ApplyTaskbarIdentity($hwnd, "AlphaAlgorithms.AlphaCloudSync", $icoTarget, $(if ($AppLaunchExe) { $AppLaunchExe } else { "" }), "AlphaCloudSync")
     } catch {}
+}
+
+$window.Add_SourceInitialized({
+    & $script:ApplyMainTaskbarIdentity
+    try {
+        if ($AppLaunchExe -and (Test-Path -LiteralPath $AppLaunchExe)) {
+            $smLnk = Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs\AlphaCloudSync\AlphaCloudSync.lnk"
+            $icoTarget = if (Test-Path -LiteralPath $StableAppIconPath) { $StableAppIconPath } else { $AppIconPath }
+            [void][AlphaWinShellHelper]::EnsureStartMenuShortcutAumid($smLnk, $AppLaunchExe, $icoTarget, "AlphaAlgorithms.AlphaCloudSync", "AlphaCloudSync Cloud Storage Studio")
+        }
+    } catch {}
+})
+
+$window.Add_Loaded({
+    & $script:ApplyMainTaskbarIdentity
 })
 
 $TaskbarInfo        = $window.FindName("TaskbarInfo")

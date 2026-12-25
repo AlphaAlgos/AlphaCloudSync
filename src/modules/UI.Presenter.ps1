@@ -20,10 +20,10 @@ function Apply-UiLanguage {
     if ($null -ne $CtxMenuDrives) { $CtxMenuDrives.FlowDirection = $uiFlow }
     $trayMenu.RightToLeft             = if ($loc.rtl) { [System.Windows.Forms.RightToLeft]::Yes } else { [System.Windows.Forms.RightToLeft]::No }
 
-    $window.Title              = "$($loc.windowTitle) " + [char]0x2014 + " $($loc.windowSubtitle)"
+    $window.Title              = "$(LF 'windowTitle' @("v$AppVersion")) " + [char]0x2014 + " $($loc.windowSubtitle)"
     $TxtWindowTitle.Text       = "AlphaCloudSync"
     $TxtWindowSubtitle.Text    = $loc.windowSubtitle
-    $TxtBrandBadge.Text        = $loc.brandBadge
+    $TxtBrandBadge.Text        = LF "brandBadge" @("v$AppVersion")
     $BtnTitleTray.ToolTip      = $loc.tipTray
     $BtnTitleMin.ToolTip       = $loc.tipMinimize
     $BtnTitleClose.ToolTip     = $loc.tipClose

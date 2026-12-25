@@ -19,6 +19,10 @@ public static class AlphaWinShellHelper {
     private const uint IMAGE_ICON = 1;
     private const uint LR_LOADFROMFILE = 0x0010;
     private const uint WM_SETICON = 0x0080;
+    private const int GCLP_HICON = -14;
+    private const int GCLP_HICONSM = -34;
+    private static IntPtr _cachedBigIcon = IntPtr.Zero;
+    private static IntPtr _cachedSmallIcon = IntPtr.Zero;
 
     [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
     public static extern int SetCurrentProcessExplicitAppUserModelID(string AppID);
@@ -26,8 +30,57 @@ public static class AlphaWinShellHelper {
     [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     private static extern IntPtr LoadImage(IntPtr hInst, string lpszName, uint uType, int cxDesired, int cyDesired, uint fuLoad);
 
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern bool DestroyIcon(IntPtr hIcon);
+
     [DllImport("user32.dll", CharSet = CharSet.Auto)]
     private static extern IntPtr SendMessage(IntPtr hWnd, uint Msg, IntPtr wParam, IntPtr lParam);
+
+    [DllImport("user32.dll", EntryPoint = "SetClassLongPtrW", SetLastError = true)]
+    private static extern IntPtr SetClassLongPtr64(IntPtr hWnd, int nIndex, IntPtr dwNewLong);
+
+    [DllImport("user32.dll", EntryPoint = "SetClassLongW", SetLastError = true)]
+    private static extern int SetClassLong32(IntPtr hWnd, int nIndex, int dwNewLong);
+
+    private static IntPtr SetClassLongPtr(IntPtr hWnd, int nIndex, IntPtr dwNewLong) {
+        if (IntPtr.Size == 8) return SetClassLongPtr64(hWnd, nIndex, dwNewLong);
+        return new IntPtr(SetClassLong32(hWnd, nIndex, dwNewLong.ToInt32()));
+    }
+
+    [ComImport, Guid("00021401-0000-0000-C000-000000000046")]
+    private class CShellLink { }
+
+    [ComImport, InterfaceType(ComInterfaceType.InterfaceIsIUnknown), Guid("000214F9-0000-0000-C000-000000000046")]
+    private interface IShellLinkW {
+        void GetPath([Out, MarshalAs(UnmanagedType.LPWStr)] System.Text.StringBuilder pszFile, int cchMaxPath, IntPtr pfd, uint fFlags);
+        void GetIDList(out IntPtr ppidl);
+        void SetIDList(IntPtr pidl);
+        void GetDescription([Out, MarshalAs(UnmanagedType.LPWStr)] System.Text.StringBuilder pszName, int cchMaxName);
+        void SetDescription([MarshalAs(UnmanagedType.LPWStr)] string pszName);
+        void GetWorkingDirectory([Out, MarshalAs(UnmanagedType.LPWStr)] System.Text.StringBuilder pszDir, int cchMaxPath);
+        void SetWorkingDirectory([MarshalAs(UnmanagedType.LPWStr)] string pszDir);
+        void GetArguments([Out, MarshalAs(UnmanagedType.LPWStr)] System.Text.StringBuilder pszArgs, int cchMaxPath);
+        void SetArguments([MarshalAs(UnmanagedType.LPWStr)] string pszArgs);
+        void GetHotkey(out short pwHotkey);
+        void SetHotkey(short wHotkey);
+        void GetShowCmd(out int piShowCmd);
+        void SetShowCmd(int iShowCmd);
+        void GetIconLocation([Out, MarshalAs(UnmanagedType.LPWStr)] System.Text.StringBuilder pszIconPath, int cchIconPath, out int piIcon);
+        void SetIconLocation([MarshalAs(UnmanagedType.LPWStr)] string pszIconPath, int iIcon);
+        void SetRelativePath([MarshalAs(UnmanagedType.LPWStr)] string pszPathRel, uint dwReserved);
+        void Resolve(IntPtr hwnd, uint fFlags);
+        void SetPath([MarshalAs(UnmanagedType.LPWStr)] string pszFile);
+    }
+
+    [ComImport, InterfaceType(ComInterfaceType.InterfaceIsIUnknown), Guid("0000010B-0000-0000-C000-000000000046")]
+    private interface IPersistFile {
+        void GetClassID(out Guid pClassID);
+        [PreserveSig] int IsDirty();
+        void Load([MarshalAs(UnmanagedType.LPWStr)] string pszFileName, uint dwMode);
+        void Save([MarshalAs(UnmanagedType.LPWStr)] string pszFileName, [MarshalAs(UnmanagedType.Bool)] bool fRemember);
+        void SaveCompleted([MarshalAs(UnmanagedType.LPWStr)] string pszFileName);
+        void GetCurFile([MarshalAs(UnmanagedType.LPWStr)] out string ppszFileName);
+    }
 
     [StructLayout(LayoutKind.Sequential, Pack = 4)]
     private struct PROPERTYKEY {
@@ -165,8 +218,21 @@ public static class AlphaWinShellHelper {
             if (!string.IsNullOrEmpty(icoPath) && System.IO.File.Exists(icoPath)) {
                 IntPtr hBig = LoadImage(IntPtr.Zero, icoPath, IMAGE_ICON, 48, 48, LR_LOADFROMFILE);
                 IntPtr hSmall = LoadImage(IntPtr.Zero, icoPath, IMAGE_ICON, 16, 16, LR_LOADFROMFILE);
-                if (hBig != IntPtr.Zero) SendMessage(hwnd, WM_SETICON, (IntPtr)1, hBig);
-                if (hSmall != IntPtr.Zero) SendMessage(hwnd, WM_SETICON, IntPtr.Zero, hSmall);
+                if (hBig != IntPtr.Zero) {
+                    IntPtr prevBig = _cachedBigIcon;
+                    _cachedBigIcon = hBig;
+                    SendMessage(hwnd, WM_SETICON, (IntPtr)1, hBig);
+                    SetClassLongPtr(hwnd, GCLP_HICON, hBig);
+                    if (prevBig != IntPtr.Zero && prevBig != hBig) { try { DestroyIcon(prevBig); } catch { } }
+                }
+                if (hSmall != IntPtr.Zero) {
+                    IntPtr prevSmall = _cachedSmallIcon;
+                    _cachedSmallIcon = hSmall;
+                    SendMessage(hwnd, WM_SETICON, IntPtr.Zero, hSmall);
+                    SendMessage(hwnd, WM_SETICON, (IntPtr)2, hSmall);
+                    SetClassLongPtr(hwnd, GCLP_HICONSM, hSmall);
+                    if (prevSmall != IntPtr.Zero && prevSmall != hSmall) { try { DestroyIcon(prevSmall); } catch { } }
+                }
             }
             Guid iid = new Guid("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99");
             IPropertyStore store;
@@ -184,6 +250,33 @@ public static class AlphaWinShellHelper {
                 Marshal.ReleaseComObject(store);
             }
         } catch { }
+    }
+
+    public static bool EnsureStartMenuShortcutAumid(string lnkPath, string targetExe, string iconPath, string appId, string description) {
+        try {
+            if (string.IsNullOrEmpty(lnkPath) || string.IsNullOrEmpty(targetExe) || !System.IO.File.Exists(targetExe)) return false;
+            string dir = System.IO.Path.GetDirectoryName(lnkPath);
+            if (!string.IsNullOrEmpty(dir) && !System.IO.Directory.Exists(dir)) {
+                System.IO.Directory.CreateDirectory(dir);
+            }
+            IShellLinkW link = (IShellLinkW)new CShellLink();
+            link.SetPath(targetExe);
+            link.SetWorkingDirectory(System.IO.Path.GetDirectoryName(targetExe) ?? "");
+            if (!string.IsNullOrEmpty(description)) link.SetDescription(description);
+            if (!string.IsNullOrEmpty(iconPath) && System.IO.File.Exists(iconPath)) {
+                link.SetIconLocation(iconPath, 0);
+            } else {
+                link.SetIconLocation(targetExe, 0);
+            }
+            IPropertyStore store = (IPropertyStore)link;
+            Guid aumidFmt = new Guid("9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3");
+            SetStrProp(store, aumidFmt, 5, appId);
+            store.Commit();
+            IPersistFile pf = (IPersistFile)link;
+            pf.Save(lnkPath, true);
+            Marshal.ReleaseComObject(link);
+            return true;
+        } catch { return false; }
     }
 }
 "@
