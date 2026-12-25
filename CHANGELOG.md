@@ -2,6 +2,11 @@
 
 All notable changes to **AlphaCloudSync** are documented in this file.
 
+## [1.2.14] - 2026-12-25
+### Fixed
+- **Accurate live upload queue & active count (`UI.SyncAndHandlers.ps1`):** parses only the single latest `Transferring:` snapshot from rclone's log tail instead of summing across 8+ historical stats blocks, eliminating inflated `Active: 32` counts and retiring finished/stale `0%` and `99.9%` zombie rows immediately.
+- **Truthful byte-based folder progress:** uses rclone's actual byte transfer percentage (`$bytePct`) instead of `Max(fileCountPct, bytePct)` so many small files no longer inflate the progress bar ahead of real uploaded bytes.
+
 ## [1.2.13] - 2026-12-25
 ### Fixed
 - **Windows 11 taskbar icon identity (no PowerShell fallback icon):** prefers the multi-resolution `.ico` (`16`–`256px`) for `Window.Icon`, sets both window icons (`WM_SETICON` for `ICON_BIG`/`ICON_SMALL`/`ICON_SMALL2`) and class icons (`SetClassLongPtr` for `GCLP_HICON`/`GCLP_HICONSM`), re-applies taskbar identity on `Window.Loaded`, stamps `AppUserModelID = AlphaAlgorithms.AlphaCloudSync` onto the Start Menu shortcut at runtime and in the Inno Setup installer.

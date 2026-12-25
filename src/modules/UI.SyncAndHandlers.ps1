@@ -227,9 +227,10 @@ $timer.Add_Tick({
             $rt = Get-AccountRuntime -TargetRemote $syncRem
             $lines = Read-Utf8TailLines -Path $script:ActiveJobLogFile -MaxLines 85
             $activeUploading = 0; $bytesRatioTxt = ""; $speedTxt = ""; $etaTxt = ""; $bytePct = -1.0; $filesDone = -1; $filesTotal = -1
+            $lastTransferringIdx = -1
 
-            foreach ($ln in $lines) {
-                $clean = $ln.Trim()
+            for ($li = 0; $li -lt $lines.Count; $li++) {
+                $clean = $lines[$li].Trim()
                 if ([string]::IsNullOrWhiteSpace($clean)) { continue }
                 if ($clean -match 'INFO\s*:\s*(.+?):\s*(Copied \(new\)|Copied \(replaced existing\)|Updated|Moved \(server-side\)|Deleted)') {
                     $fName = $Matches[1].Trim(); $act = $Matches[2].Trim(); $key = "$fName|$act"
@@ -250,19 +251,8 @@ $timer.Add_Tick({
                         $det = switch ($op) { "update" { L "feedActWillUpdate" } "delete" { L "feedActWillDelete" } "move" { L "feedActMoved" } default { L "feedActWillCopy" } }
                         Add-FileActivityRow -State (L "feedStatePreview") -FileName "$($script:CurrentFolder)/$fName" -Details $det -TargetRemote $syncRem -Priority 2 -IsPreview
                     }
-                } elseif ($clean -match '^\*\s+(.+?):\s*(\d+)%\s*/([^,]+),\s*([^,]+)') {
-                    $fName = ($Matches[1].Trim() -replace ([char]0x2026), '...'); $fPct = $Matches[2]; $fSpd = $Matches[4].Trim()
-                    $displaySpeed = $fSpd
-                    if ($displaySpeed -match '^0(?:\.0+)?\s*(?:B/s|Bytes/s)$') { $displaySpeed = "" }
-                    # rclone's byte counter may reach 100% before Drive commits every file.
-                    # Keep the row active until the authoritative Copied/Updated log arrives.
-                    if ([int]$fPct -lt 100 -or -not $script:ActiveProcess.HasExited) {
-                        $activeUploading++
-                        $displayPct = [math]::Min(99.9, [double]$fPct)
-                        Add-FileActivityRow -State (L "feedStateUploading") -FileName "$($script:CurrentFolder)/$fName" -Details $(if ($displaySpeed) { Wrap-Ltr $displaySpeed } else { "" }) -TargetRemote $syncRem -Priority 0 -FromStats -ProgressPct $displayPct
-                    } else {
-                        Add-FileActivityRow -State (L "feedStateUploaded") -FileName "$($script:CurrentFolder)/$fName" -Details $(if ($displaySpeed) { Wrap-Ltr $displaySpeed } else { "" }) -TargetRemote $syncRem -Priority 1 -FromStats -ProgressPct 100
-                    }
+                } elseif ($clean -match '^Transferring:') {
+                    $lastTransferringIdx = $li
                 } elseif ($clean -match 'Transferred:\s+([^/]+/\s*[^,]+),\s*(\d+)%,\s*([^,]+/s),\s*ETA\s*(.+)$') {
                     $bytesRatioTxt = $Matches[1].Trim(); $bytePct = [double]$Matches[2]; $speedTxt = $Matches[3].Trim(); $etaTxt = $Matches[4].Trim()
                 } elseif ($clean -match 'Transferred:\s+(\d+)\s*/\s*(\d+),\s*(\d+)%') {
@@ -270,10 +260,58 @@ $timer.Add_Tick({
                 }
             }
 
+            # Parse ONLY the single latest Transferring: snapshot so historical stats blocks
+            # inside the 85-line tail never inflate active counts or resurrect finished rows.
+            $latestActiveNames = New-Object 'System.Collections.Generic.List[string]'
+            $seenActiveInTick  = @{}
+            if ($lastTransferringIdx -ge 0) {
+                for ($ti = $lastTransferringIdx + 1; $ti -lt $lines.Count; $ti++) {
+                    $tClean = $lines[$ti].Trim()
+                    if ([string]::IsNullOrWhiteSpace($tClean)) { continue }
+                    if ($tClean -notmatch '^\*\s+(.+?):\s*(\d+)%\s*/([^,]+),\s*([^,]+)') { break }
+                    $fName = ($Matches[1].Trim() -replace ([char]0x2026), '...'); $fPct = $Matches[2]; $fSpd = $Matches[4].Trim()
+                    $fullDisp = "$($script:CurrentFolder)/$fName"
+                    $dedupK = $fullDisp.ToLowerInvariant()
+                    if ($seenActiveInTick.ContainsKey($dedupK)) { continue }
+                    $seenActiveInTick[$dedupK] = $true
+                    $displaySpeed = $fSpd
+                    if ($displaySpeed -match '^0(?:\.0+)?\s*(?:B/s|Bytes/s)$') { $displaySpeed = "" }
+                    # rclone's byte counter may reach 100% before Drive commits every file.
+                    # Keep the row active until the authoritative Copied/Updated log arrives.
+                    if ([int]$fPct -lt 100 -or -not $script:ActiveProcess.HasExited) {
+                        $activeUploading++
+                        [void]$latestActiveNames.Add($fullDisp)
+                        $displayPct = [math]::Min(99.9, [double]$fPct)
+                        Add-FileActivityRow -State (L "feedStateUploading") -FileName $fullDisp -Details $(if ($displaySpeed) { Wrap-Ltr $displaySpeed } else { "" }) -TargetRemote $syncRem -Priority 0 -FromStats -ProgressPct $displayPct
+                    } else {
+                        Add-FileActivityRow -State (L "feedStateUploaded") -FileName $fullDisp -Details $(if ($displaySpeed) { Wrap-Ltr $displaySpeed } else { "" }) -TargetRemote $syncRem -Priority 1 -FromStats -ProgressPct 100
+                    }
+                }
+            }
+
+            # Retire stale Priority-0 rows from the current folder that are no longer in rclone's latest active snapshot.
+            if ($lastTransferringIdx -ge 0 -and -not [string]::IsNullOrWhiteSpace($script:CurrentFolder)) {
+                $curPrefix = "$($script:CurrentFolder)/"
+                for ($ri = $rt.ActivityItems.Count - 1; $ri -ge 0; $ri--) {
+                    $rowItem = $rt.ActivityItems[$ri]
+                    if ($rowItem.Priority -ne 0) { continue }
+                    if (-not ([string]$rowItem.FileName).StartsWith($curPrefix, [System.StringComparison]::OrdinalIgnoreCase)) { continue }
+                    $stillActive = $false
+                    foreach ($actName in $latestActiveNames) {
+                        if (Test-ActivityRowPathMatch -ExistingPath ([string]$rowItem.FileName) -IncomingPath $actName) {
+                            $stillActive = $true; break
+                        }
+                    }
+                    if (-not $stillActive) {
+                        $rt.ActivityItems.RemoveAt($ri)
+                    }
+                }
+            }
+
             $folderPct = -1.0
             if ($filesTotal -gt 0 -and $filesDone -ge 0) {
                 $filePctExact = [math]::Round(($filesDone / [double]$filesTotal) * 100.0, 1)
-                $folderPct = if ($bytePct -ge 0) { [math]::Round([math]::Max([double]$filePctExact, [double]$bytePct), 1) } else { $filePctExact }
+                $folderPct = if ($bytePct -ge 0) { [math]::Round([double]$bytePct, 1) } else { $filePctExact }
                 if ($folderPct -gt 99.9 -and $filesDone -lt $filesTotal) { $folderPct = 99.9 }
                 $script:LastFilesSummary = "$filesDone / $filesTotal"
                 $rt.LastFilesSummary = $script:LastFilesSummary

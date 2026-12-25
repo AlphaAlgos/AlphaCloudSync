@@ -1008,6 +1008,16 @@ try {
     $allOk     = $allLocDynamic -and $presOk -and $uninstOk -and $classIco -and $themeOk -and $issOk
     Add-TestResult "T32" "Dynamic Version, Installed Apps Sync & Taskbar Icon" $allOk "Locales=$allLocDynamic Pres=$presOk UninstSync=$uninstOk ClassIcon=$classIco Theme=$themeOk IssAumid=$issOk"
 } catch { Add-TestResult "T32" "Dynamic Version, Installed Apps Sync & Taskbar Icon" $false $_.Exception.Message }
+
+# T33: Latest Transferring snapshot only, zombie active-row retirement & true byte progress
+try {
+    $syncUi = [System.IO.File]::ReadAllText((Join-Path $ProjectRoot "src\modules\UI.SyncAndHandlers.ps1"), [System.Text.Encoding]::UTF8)
+    $hasLatestSnap = ($syncUi -match '\$lastTransferringIdx = \$li') -and ($syncUi -match 'for \(\$ti = \$lastTransferringIdx \+ 1; \$ti -lt \$lines\.Count; \$ti\+\+\)')
+    $hasRetire     = ($syncUi -match '\$rt\.ActivityItems\.RemoveAt\(\$ri\)') -and ($syncUi -match 'if \(\$rowItem\.Priority -ne 0\) \{ continue \}')
+    $hasBytePct    = ($syncUi -match '\$folderPct = if \(\$bytePct -ge 0\) \{ \[math\]::Round\(\[double\]\$bytePct, 1\) \} else \{ \$filePctExact \}') -and ($syncUi -notmatch '\[math\]::Max\(\[double\]\$filePctExact, \[double\]\$bytePct\)')
+    $accOk = $hasLatestSnap -and $hasRetire -and $hasBytePct
+    Add-TestResult "T33" "Live Upload Accuracy (Latest Snapshot, Zombie Retire & Byte %)" $accOk "LatestSnap=$hasLatestSnap Retire=$hasRetire TrueBytePct=$hasBytePct"
+} catch { Add-TestResult "T33" "Live Upload Accuracy (Latest Snapshot, Zombie Retire & Byte %)" $false $_.Exception.Message }
 $passedCount  = @($results | Where-Object { $_.Status -eq "PASS" }).Count
 $skippedCount = @($results | Where-Object { $_.Status -eq "SKIP" }).Count
 $failedCount  = @($results | Where-Object { $_.Status -eq "FAIL" }).Count
