@@ -240,10 +240,10 @@ winget install AlphaAlgorithms.AlphaCloudSync
 
 ---
 
-## Verify Everything Yourself (`30 / 30` Automated Tests & Benchmarks)
+## Verify Everything Yourself (`31 / 31` Automated Tests & Benchmarks)
 
 ```powershell
-# Run all 30 automated release-gate, SHA-256 fail-closed, filter-aware data-loss guard, mount PID guard, instant startup, 438-key i18n, real rclone & WinFsp tests
+# Run all 31 automated release-gate, SHA-256 fail-closed, filter-aware data-loss guard, mount PID guard, instant startup, 438-key i18n, real rclone & WinFsp tests
 powershell -NoProfile -ExecutionPolicy Bypass -File .\tests\run-tests.ps1
 
 # Run the reproducible performance & RAM benchmark harness
@@ -278,7 +278,7 @@ Need a complete walkthrough of every view and setting? Read the **[Complete User
 We believe open-source tools earn trust through complete transparency:
 
 1. **Google OAuth Loopback (`127.0.0.1`):** Sign-in uses `rclone`'s local `127.0.0.1` OAuth loopback flow directly between your browser, `rclone`, and Google (your refresh token stays strictly local in `%APPDATA%\rclone\rclone.conf`). If you use the default shared `rclone` OAuth client rather than your own **Faster Mode** Google Cloud Desktop Client ID, Google may apply shared rate limits or display a standard third-party/unverified app notice during consent.
-2. **Windows SmartScreen on Unsigned Open-Source Builds:** Community releases of `AlphaCloudSync.exe` are currently **unsigned** (no commercial EV code-signing certificate yet), so Windows Defender SmartScreen may show *"Windows protected your PC"* on first launch. Click **More info → Run anyway** after verifying `SHA256SUMS.txt`, or compile locally with `.\build\build-release.ps1` (which also supports optional Authenticode signing via `-SignCertThumbprint`). See [`SECURITY.md`](SECURITY.md).
+2. **Windows SmartScreen on Unsigned Open-Source Builds:** Community releases of `AlphaCloudSync.exe` are currently **unsigned** (no commercial EV code-signing certificate yet), so Windows Defender SmartScreen may show *"Windows protected your PC"* on first launch. Click **More info → Run anyway** after verifying `SHA256SUMS.txt`, or compile locally with `.\build\build-release.ps1` (which also supports optional Authenticode signing via `-SignCertThumbprint`). On devices where **Smart App Control** is enforcing, unsigned binaries are **blocked outright** and cannot be allowlisted — see [`docs/CODE_SIGNING.md`](docs/CODE_SIGNING.md) for the root cause, immediate workarounds, and the code-signing options (SignPath Foundation for open source, Azure Artifact Signing, OV/EV certificates). See [`SECURITY.md`](SECURITY.md).
 3. **Real-Time Auto-Sync vs Task Scheduler:** **Real-Time Auto-Sync** (`FileSystemWatcher` with 4s debounce) monitors the active account's enabled folders only while AlphaCloudSync is running (including minimized in the System Tray). If you close AlphaCloudSync completely for `0.0 MB` RAM, use the **Windows Task Scheduler** option instead so backups still run on schedule.
 4. **Unified Drive Quota Semantics:** Mounting multiple Google accounts inside **Single Unified Drive (`★ G:`)** combines their folders cleanly into one Explorer drive (`AlphaCloudSync`) via `rclone :combine:`, while each Google account retains its own separate Google Drive storage quota on Google's servers.
 5. **Cloud Storage Scope in v1.0:** Version 1.0 focuses specifically on **Google Drive**; additional providers (OneDrive, Dropbox, S3/R2, Nextcloud) are planned for v1.1+.

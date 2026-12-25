@@ -975,6 +975,15 @@ try {
 } catch { Add-TestResult "T30" "Restart Reconciliation (Local rclone)" $false $_.Exception.Message }
 finally { if ($resumeSand -and (Test-Path -LiteralPath $resumeSand)) { Remove-Item -LiteralPath $resumeSand -Recurse -Force -ErrorAction SilentlyContinue } }
 
+# T31: Drive progress is not complete until rclone exits and confirms the file.
+try {
+    $syncUi = [System.IO.File]::ReadAllText((Join-Path $ProjectRoot "src\modules\UI.SyncAndHandlers.ps1"), [System.Text.Encoding]::UTF8)
+    $rowGate = $syncUi -match 'if \(\[int\]\$fPct -lt 100 -or -not \$script:ActiveProcess\.HasExited\)'
+    $rowClamp = $syncUi -match '\$displayPct = \[math\]::Min\(99\.9, \[double\]\$fPct\)'
+    $folderClamp = $syncUi -match 'if \(-not \$script:ActiveProcess\.HasExited -and \$folderPct -ge 100\.0\) \{ \$folderPct = 99\.9 \}'
+    $gateOk = $rowGate -and $rowClamp -and $folderClamp
+    Add-TestResult "T31" "Drive Commit Progress Gate" $gateOk "File and folder progress stay below 100% while rclone is active"
+} catch { Add-TestResult "T31" "Drive Commit Progress Gate" $false $_.Exception.Message }
 $passedCount  = @($results | Where-Object { $_.Status -eq "PASS" }).Count
 $skippedCount = @($results | Where-Object { $_.Status -eq "SKIP" }).Count
 $failedCount  = @($results | Where-Object { $_.Status -eq "FAIL" }).Count

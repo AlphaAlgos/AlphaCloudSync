@@ -37,6 +37,7 @@ namespace AlphaCloudSync
         private int _currentStage = 1;
         private bool _allDone = false;
         private bool _closingFade = false;
+        private bool _stagesCollapsed = false;
         private double _barProgress = 0.14;
         private int _pulsePhase = 0;
         private int _doneHoldTicks = 0;
@@ -59,6 +60,18 @@ namespace AlphaCloudSync
             this.DoubleBuffered = true;
             this.Opacity = 0.25;
             this.Shown += (s, e) => { try { this.TopMost = true; this.Activate(); this.BringToFront(); } catch { } };
+            this.MouseClick += (s, e) =>
+            {
+                if (e.Button == MouseButtons.Left && GetStageToggleBounds().Contains(e.Location))
+                {
+                    _stagesCollapsed = !_stagesCollapsed;
+                    this.Invalidate();
+                }
+            };
+            this.MouseMove += (s, e) =>
+            {
+                this.Cursor = GetStageToggleBounds().Contains(e.Location) ? Cursors.Hand : Cursors.Default;
+            };
 
             try
             {
@@ -166,6 +179,11 @@ namespace AlphaCloudSync
             return path;
         }
 
+        private Rectangle GetStageToggleBounds()
+        {
+            return new Rectangle(this.Width - 48, 56, 22, 18);
+        }
+
         protected override void OnPaint(PaintEventArgs e)
         {
             Graphics g = e.Graphics;
@@ -244,9 +262,31 @@ namespace AlphaCloudSync
                 g.DrawLine(divPen, leftPad, 80, this.Width - leftPad, 80);
             }
 
-            // Stacked live startup stages (all stages visible immediately with 3 distinct visual states)
+            // Small, persistent control to collapse the stage list while startup continues.
+            Rectangle toggleRect = GetStageToggleBounds();
+            using (GraphicsPath togglePath = CreateRoundedPath(toggleRect, 6))
+            using (SolidBrush toggleBg = new SolidBrush(Color.FromArgb(13, 27, 45)))
+            using (Pen toggleBorder = new Pen(Color.FromArgb(34, 66, 101), 1f))
+            using (Pen toggleGlyph = new Pen(Color.FromArgb(125, 180, 210), 1.5f))
+            {
+                toggleGlyph.StartCap = LineCap.Round;
+                toggleGlyph.EndCap = LineCap.Round;
+                g.FillPath(toggleBg, togglePath);
+                g.DrawPath(toggleBorder, togglePath);
+                float centerX = toggleRect.Left + toggleRect.Width / 2f;
+                float centerY = toggleRect.Top + toggleRect.Height / 2f;
+                float direction = _stagesCollapsed ? -1f : 1f;
+                g.DrawLines(toggleGlyph, new PointF[]
+                {
+                    new PointF(centerX - 4f, centerY - direction * 2f),
+                    new PointF(centerX, centerY + direction * 2f),
+                    new PointF(centerX + 4f, centerY - direction * 2f)
+                });
+            }
+
+            // Stacked live startup stages with distinct completed, active, and pending states.
             int startY = 96;
-            int rowH = 31;
+            int rowH = 27;
             StringFormat textFmt = new StringFormat { LineAlignment = StringAlignment.Center };
             if (_isRtl)
             {
@@ -258,7 +298,29 @@ namespace AlphaCloudSync
                 textFmt.Alignment = StringAlignment.Near;
             }
 
-            for (int i = 0; i < _stages.Length; i++)
+            if (_stagesCollapsed && _stages.Length > 0)
+            {
+                int activeIndex = Math.Max(0, Math.Min(_stages.Length - 1, _currentStage - 1));
+                int y = 160;
+                int iconX = _isRtl ? (this.Width - leftPad - 18) : leftPad;
+                double wave = 0.45 + 0.55 * Math.Abs(Math.Sin(_pulsePhase * Math.PI / 15.0));
+                int alphaRing = (int)(70 + 140 * wave);
+                using (SolidBrush glowBg = new SolidBrush(Color.FromArgb(alphaRing / 3, 56, 189, 248)))
+                using (Pen glowRing = new Pen(Color.FromArgb(alphaRing, 56, 189, 248), 1.3f))
+                using (SolidBrush dotBrush = new SolidBrush(Color.FromArgb(130, 56, 189, 248)))
+                using (Font stFont = new Font("Segoe UI", 9.8f, FontStyle.Bold))
+                using (SolidBrush stBrush = new SolidBrush(Color.FromArgb(241, 245, 249)))
+                {
+                    g.FillEllipse(glowBg, iconX, y + 5, 18, 18);
+                    g.DrawEllipse(glowRing, iconX, y + 5, 18, 18);
+                    g.FillEllipse(dotBrush, iconX + 5, y + 10, 8, 8);
+                    Rectangle textRect = _isRtl
+                        ? new Rectangle(leftPad, y, this.Width - (leftPad * 2) - 28, 28)
+                        : new Rectangle(leftPad + 28, y, this.Width - (leftPad * 2) - 28, 28);
+                    g.DrawString(_stages[activeIndex], stFont, stBrush, textRect, textFmt);
+                }
+            }
+            else for (int i = 0; i < _stages.Length; i++)
             {
                 int y = startY + (i * rowH);
                 bool isCompleted = _allDone || (i < _currentStage - 1);

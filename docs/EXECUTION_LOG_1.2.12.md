@@ -29,3 +29,14 @@
 
 - لا يوجد في التطبيق حتى الآن حفظ لجلسة Google resumable upload كي يستأنف الملف الجاري من نفس إزاحة البايتات بعد إنهاء عملية rclone.
 - لا يُنشر Release عام قبل مراجعة مسؤول المستودع.
+
+## التحديث النهائي والإطلاق — 2026-12-25
+
+- تم دمج PR `#5` في `main` (`fc79b83`) بتفويض المؤسس الصريح.
+- تم توحيد بنية التوقيع (`build/Sign-Artifact.ps1` و`docs/CODE_SIGNING.md`) وزر طي مراحل شاشة البداية (`src/AlphaCloudSyncLauncher.cs`) وإصلاح بوابة التقدّم (`UI.SyncAndHandlers.ps1` + اختبار `T31`) وتجهيز قالب سير عمل GitHub Actions Windows CI (`docs/ci.workflow.template.yml` — يُفعّل بنقله إلى `.github/workflows/ci.yml` بعد منح صلاحية `workflow`).
+- بوابة الاختبارات النهائية: `PASS=31 | SKIP=0 | FAIL=0 | TOTAL=31` (بما فيها `T02` ترميز UTF-8 بدون BOM و`T31` بوابة تأكيد الرفع).
+- بناء الإنتاج النهائي `v1.2.12`:
+  - `AlphaCloudSync.exe` (`1588 KB`): SHA-256 `590261ee4ffd629245ecc101b5820e2963e61a71007829c02c497c9523ee02f7`
+  - `AlphaCloudSync-Setup-x64.exe` (`2721 KB`): SHA-256 `3e76d310919754296e753ccb824e1b7de4810050893445ff1031a58d06d74045`
+- اختبار التشغيل السريع (`dist\AlphaCloudSync.exe -Action Status`): نجح (`ExitCode=0`, `APP=AlphaCloudSync v1.2.12`, `ENGINE=rclone v1.76.0`).
+- حالة التوقيع الرقمي: غير موقّع حتى إتمام التقديم البشري على SignPath Foundation أو Azure Artifact Signing (مع جاهزية البنية البرمجية وGitHub Actions CI).

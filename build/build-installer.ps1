@@ -53,11 +53,9 @@ if ($proc.ExitCode -ne 0 -or -not (Test-Path -LiteralPath $SetupExe)) {
 }
 
 if (-not [string]::IsNullOrWhiteSpace($SignCertThumbprint)) {
-    $cert = Get-ChildItem -Path "Cert:\CurrentUser\My\$SignCertThumbprint","Cert:\LocalMachine\My\$SignCertThumbprint" -ErrorAction SilentlyContinue | Select-Object -First 1
-    if ($null -eq $cert) { throw "Authenticode certificate '$SignCertThumbprint' not found." }
-    $sig = Set-AuthenticodeSignature -FilePath $SetupExe -Certificate $cert -HashAlgorithm SHA256 -TimestampServer "http://timestamp.digicert.com"
-    if ($sig.Status -ne "Valid") { throw "Authenticode signing failed: $($sig.StatusMessage)" }
-    Write-Host "  -> Authenticode signed: $($cert.Subject)" -ForegroundColor Green
+    . (Join-Path $PSScriptRoot "Sign-Artifact.ps1")
+    $signResult = Invoke-AlphaAuthenticodeSign -FilePath $SetupExe -Thumbprint $SignCertThumbprint
+    Write-Host "  -> Authenticode signed: $($signResult.Subject)" -ForegroundColor Green
 }
 
 Write-Host "[3/3] Updating dist\SHA256SUMS.txt (Portable + Setup Installer)..." -ForegroundColor Cyan
