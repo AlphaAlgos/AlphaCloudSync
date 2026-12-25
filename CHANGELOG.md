@@ -2,6 +2,12 @@
 
 All notable changes to **AlphaCloudSync** are documented in this file.
 
+## [1.2.13] - 2026-12-25
+### Fixed
+- **Windows 11 taskbar icon identity (no PowerShell fallback icon):** prefers the multi-resolution `.ico` (`16`–`256px`) for `Window.Icon`, sets both window icons (`WM_SETICON` for `ICON_BIG`/`ICON_SMALL`/`ICON_SMALL2`) and class icons (`SetClassLongPtr` for `GCLP_HICON`/`GCLP_HICONSM`), re-applies taskbar identity on `Window.Loaded`, stamps `AppUserModelID = AlphaAlgorithms.AlphaCloudSync` onto the Start Menu shortcut at runtime and in the Inno Setup installer.
+- **Dynamic app version in window title & brand badge (all 7 languages):** replaced hardcoded `v1.2` strings across all 7 locale files with `{0}` formatted dynamically from `v$AppVersion`.
+- **Windows Settings → Installed Apps version sync (`Sync-WindowsUninstallVersion`):** automatically keeps `DisplayName`, `DisplayVersion`, `MajorVersion`, `MinorVersion`, `InstallDate`, and `DisplayIcon` in sync after in-app self-updates instead of staying frozen on the original installer version (`1.0.0`).
+
 ## [1.2.12] - 2026-12-25
 ### Changed
 - **Bounded parallel Google Drive uploads:** Turbo now allows four file transfers at once with a 64 MiB Drive chunk; Balanced allows three transfers with 32 MiB chunks; Eco remains one transfer for low-bandwidth use.

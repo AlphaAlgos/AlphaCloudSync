@@ -364,3 +364,35 @@ function Remove-AutoBackupScheduledTask {
         return $true
     } catch { return $false }
 }
+
+function Sync-WindowsUninstallVersion {
+    try {
+        if ([string]::IsNullOrWhiteSpace($AppVersion) -or $AppVersion -notmatch '^\d+\.\d+\.\d+$') { return }
+        $uninstKey = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{8F3D4E9C-6A21-4B8E-9C10-7A5B3E2F4C01}_is1"
+        if (-not (Test-Path -LiteralPath $uninstKey)) { return }
+        $props = Get-ItemProperty -LiteralPath $uninstKey -ErrorAction SilentlyContinue
+        if ($null -eq $props) { return }
+        $expectedName = "AlphaCloudSync $AppVersion"
+        $verChanged = ([string]$props.DisplayVersion -ne $AppVersion)
+        if ($verChanged -or ([string]$props.DisplayName -ne $expectedName)) {
+            Set-ItemProperty -LiteralPath $uninstKey -Name "DisplayName" -Value $expectedName -Force -ErrorAction SilentlyContinue
+            Set-ItemProperty -LiteralPath $uninstKey -Name "DisplayVersion" -Value $AppVersion -Force -ErrorAction SilentlyContinue
+            $parts = $AppVersion.Split('.')
+            if ($parts.Length -ge 2) {
+                Set-ItemProperty -LiteralPath $uninstKey -Name "MajorVersion" -Value ([int]$parts[0]) -Type DWord -Force -ErrorAction SilentlyContinue
+                Set-ItemProperty -LiteralPath $uninstKey -Name "MinorVersion" -Value ([int]$parts[1]) -Type DWord -Force -ErrorAction SilentlyContinue
+            }
+            if ($verChanged) {
+                Set-ItemProperty -LiteralPath $uninstKey -Name "InstallDate" -Value (Get-Date -Format "yyyyMMdd") -Force -ErrorAction SilentlyContinue
+            }
+        }
+        $iconTarget = if (-not [string]::IsNullOrWhiteSpace($AppLaunchExe) -and (Test-Path -LiteralPath $AppLaunchExe)) {
+            $AppLaunchExe
+        } elseif (-not [string]::IsNullOrWhiteSpace($StableAppIconPath) -and (Test-Path -LiteralPath $StableAppIconPath)) {
+            $StableAppIconPath
+        } else { $null }
+        if ($iconTarget -and ([string]$props.DisplayIcon -ne $iconTarget)) {
+            Set-ItemProperty -LiteralPath $uninstKey -Name "DisplayIcon" -Value $iconTarget -Force -ErrorAction SilentlyContinue
+        }
+    } catch {}
+}

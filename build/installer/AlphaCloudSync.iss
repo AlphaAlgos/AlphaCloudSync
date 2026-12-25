@@ -81,9 +81,9 @@ Source: "..\..\LICENSE";                 DestDir: "{app}"; Flags: ignoreversion
 Source: "..\..\README.md";               DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
-Name: "{autoprograms}\{#MyAppName}\{#MyAppName}";           Filename: "{app}\{#MyAppExeName}"
+Name: "{autoprograms}\{#MyAppName}\{#MyAppName}";           Filename: "{app}\{#MyAppExeName}"; AppUserModelID: "AlphaAlgorithms.AlphaCloudSync"
 Name: "{autoprograms}\{#MyAppName}\Uninstall {#MyAppName}"; Filename: "{uninstallexe}"
-Name: "{autodesktop}\{#MyAppName}";                         Filename: "{app}\{#MyAppExeName}"; Tasks: desktopicon
+Name: "{autodesktop}\{#MyAppName}";                         Filename: "{app}\{#MyAppExeName}"; AppUserModelID: "AlphaAlgorithms.AlphaCloudSync"; Tasks: desktopicon
 
 [Registry]
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "{#MyAppName}"; ValueData: """{app}\{#MyAppExeName}"" --minimized"; Tasks: autostart; Flags: uninsdeletevalue

@@ -984,6 +984,30 @@ try {
     $gateOk = $rowGate -and $rowClamp -and $folderClamp
     Add-TestResult "T31" "Drive Commit Progress Gate" $gateOk "File and folder progress stay below 100% while rclone is active"
 } catch { Add-TestResult "T31" "Drive Commit Progress Gate" $false $_.Exception.Message }
+
+# T32: Dynamic version display, Windows Installed Apps registry sync & Windows 11 taskbar icon identity
+try {
+    $allLocDynamic = $true
+    foreach ($lf in (Get-ChildItem -LiteralPath (Join-Path $ProjectRoot "locales") -Filter "*.json" -File)) {
+        $loc = [System.IO.File]::ReadAllText($lf.FullName, [System.Text.Encoding]::UTF8) | ConvertFrom-Json
+        if (([string]$loc.windowTitle -notmatch '\{0\}') -or ([string]$loc.windowTitle -match 'v1\.\d')) { $allLocDynamic = $false }
+        if (([string]$loc.brandBadge -notmatch '\{0\}') -or ([string]$loc.brandBadge -match 'v1\.\d')) { $allLocDynamic = $false }
+    }
+    $presSrc   = [System.IO.File]::ReadAllText((Join-Path $ProjectRoot "src\modules\UI.Presenter.ps1"), [System.Text.Encoding]::UTF8)
+    $shellSrc  = [System.IO.File]::ReadAllText((Join-Path $ProjectRoot "src\modules\Core.Shell.ps1"), [System.Text.Encoding]::UTF8)
+    $entrySrc  = [System.IO.File]::ReadAllText((Join-Path $ProjectRoot "src\AlphaCloudSync.ps1"), [System.Text.Encoding]::UTF8)
+    $interopSrc = [System.IO.File]::ReadAllText((Join-Path $ProjectRoot "src\modules\UI.Interop.ps1"), [System.Text.Encoding]::UTF8)
+    $themeSrc  = [System.IO.File]::ReadAllText((Join-Path $ProjectRoot "src\modules\UI.ThemeAndLayout.ps1"), [System.Text.Encoding]::UTF8)
+    $issSrc    = [System.IO.File]::ReadAllText((Join-Path $ProjectRoot "build\installer\AlphaCloudSync.iss"), [System.Text.Encoding]::UTF8)
+
+    $presOk    = ($presSrc -match "LF 'windowTitle'") -and ($presSrc -match 'LF "brandBadge"')
+    $uninstOk  = ($shellSrc -match 'function Sync-WindowsUninstallVersion') -and ($entrySrc -match 'Sync-WindowsUninstallVersion')
+    $classIco  = ($interopSrc -match 'SetClassLongPtr\(hwnd, GCLP_HICON, hBig\)') -and ($interopSrc -match 'SetClassLongPtr\(hwnd, GCLP_HICONSM, hSmall\)') -and ($interopSrc -match 'EnsureStartMenuShortcutAumid')
+    $themeOk   = ($themeSrc -match 'if \(\$null -ne \$script:AppIconSource\) \{ \$window\.Icon = \$script:AppIconSource \}') -and ($themeSrc -match '\$window\.Add_Loaded')
+    $issOk     = ($issSrc -match 'AppUserModelID:\s*"AlphaAlgorithms\.AlphaCloudSync"')
+    $allOk     = $allLocDynamic -and $presOk -and $uninstOk -and $classIco -and $themeOk -and $issOk
+    Add-TestResult "T32" "Dynamic Version, Installed Apps Sync & Taskbar Icon" $allOk "Locales=$allLocDynamic Pres=$presOk UninstSync=$uninstOk ClassIcon=$classIco Theme=$themeOk IssAumid=$issOk"
+} catch { Add-TestResult "T32" "Dynamic Version, Installed Apps Sync & Taskbar Icon" $false $_.Exception.Message }
 $passedCount  = @($results | Where-Object { $_.Status -eq "PASS" }).Count
 $skippedCount = @($results | Where-Object { $_.Status -eq "SKIP" }).Count
 $failedCount  = @($results | Where-Object { $_.Status -eq "FAIL" }).Count
