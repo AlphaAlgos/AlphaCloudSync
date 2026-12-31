@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AlphaCloudSync — Privacy Policy</title>
+  <meta name="description" content="Official Privacy Policy for AlphaCloudSync by Alpha Algorithms Company covering credentials, cloud data flows, local caches and logs, retention and deletion, account removal, subprocessors, user controls, and security.">
+  <style>
+    :root {
+      --bg: #080D17;
+      --surface: #0D1524;
+      --surface-2: #122036;
+      --border: #1E3250;
+      --text: #E2E8F0;
+      --muted: #94A3B8;
+      --accent: #38BDF8;
+      --mint: #5EEAD4;
+      --heading: #F8FAFC;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, sans-serif;
+      line-height: 1.7;
+    }
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 2rem 1.25rem;
+    }
+    .wrap {
+      max-width: 880px;
+      margin: 0 auto;
+    }
+    .badge {
+      display: inline-block;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--mint);
+      background: #12243D;
+      border: 1px solid #1F3B61;
+      border-radius: 6px;
+      padding: 0.2rem 0.6rem;
+      margin-bottom: 0.75rem;
+    }
+    h1 {
+      margin: 0 0 0.5rem;
+      font-size: 2rem;
+      color: var(--heading);
+    }
+    .meta {
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+    main {
+      padding: 2rem 1.25rem 4rem;
+    }
+    nav.toc {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1.1rem 1.4rem;
+      margin-bottom: 2rem;
+    }
+    nav.toc strong {
+      display: block;
+      margin-bottom: 0.5rem;
+      color: var(--heading);
+    }
+    nav.toc ol {
+      margin: 0;
+      padding-left: 1.25rem;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 0.25rem 1.25rem;
+    }
+    section {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1.5rem 1.6rem;
+      margin-bottom: 1.25rem;
+    }
+    h2 {
+      margin-top: 0;
+      font-size: 1.25rem;
+      color: var(--heading);
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 0.45rem;
+    }
+    h3 {
+      font-size: 1.02rem;
+      color: var(--mint);
+      margin: 1rem 0 0.35rem;
+    }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    code {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 0.1rem 0.35rem;
+      font-size: 0.88em;
+      color: #BAE6FD;
+      word-break: break-word;
+    }
+    ul { padding-left: 1.3rem; }
+    li { margin-bottom: 0.45rem; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 0.75rem 0;
+      font-size: 0.92rem;
+    }
+    th, td {
+      text-align: left;
+      padding: 0.6rem 0.75rem;
+      border: 1px solid var(--border);
+      vertical-align: top;
+    }
+    th {
+      background: var(--surface-2);
+      color: var(--heading);
+    }
+    .callout {
+      background: #0F223A;
+      border-left: 3px solid var(--accent);
+      padding: 0.85rem 1rem;
+      border-radius: 6px;
+      margin: 0.75rem 0;
+    }
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 1.5rem 1.25rem;
+      color: var(--muted);
+      font-size: 0.88rem;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap">
+      <div class="badge">AlphaCloudSync &middot; Official Product Privacy Policy</div>
+      <h1>AlphaCloudSync Privacy Policy</h1>
+      <p class="meta">
+        <strong>Product:</strong> AlphaCloudSync (Windows Desktop Utility, MIT License)<br>
+        <strong>Publisher:</strong> Alpha Algorithms Company (<a href="https://github.com/AlphaAlgos/AlphaCloudSync">github.com/AlphaAlgos/AlphaCloudSync</a>)<br>
+        <strong>Effective Date:</strong> December 31, 2026 &middot; <strong>Canonical URL:</strong> <code>https://alphaalgos.github.io/AlphaCloudSync/privacy.html</code>
+      </p>
+    </div>
+  </header>
+
+  <main>
+    <div class="wrap">
+      <div class="callout">
+        <strong>Summary:</strong> AlphaCloudSync is a local-first, open-source Windows desktop application. Alpha Algorithms Company operates <strong>zero backend servers</strong> for AlphaCloudSync, collects <strong>zero telemetry, analytics, or crash reports</strong>, and never receives your files, Google credentials, or usage data. All cloud transfers occur directly between your Windows device and your own Google Drive account via <code>rclone</code>.
+      </div>
+
+      <nav class="toc" aria-label="Table of Contents">
+        <strong>Contents</strong>
+        <ol>
+          <li><a href="#scope">Scope &amp; Data Controller</a></li>
+          <li><a href="#credentials">Credentials &amp; Authentication</a></li>
+          <li><a href="#cloud-data-flows">Cloud Data Flows</a></li>
+          <li><a href="#local-caches-logs">Local Caches, Profiles &amp; Logs</a></li>
+          <li><a href="#retention-deletion">Data Retention &amp; Deletion</a></li>
+          <li><a href="#account-removal">Account Removal &amp; Revocation</a></li>
+          <li><a href="#subprocessors">Subprocessors &amp; Third-Party Services</a></li>
+          <li><a href="#user-controls">User Controls</a></li>
+          <li><a href="#security">Security Measures</a></li>
+          <li><a href="#updates-contact">Policy Changes &amp; Contact</a></li>
+        </ol>
+      </nav>
+
+      <section id="scope">
+        <h2>1. Scope &amp; Data Controller</h2>
+        <p>
+          This Privacy Policy applies exclusively to the <strong>AlphaCloudSync</strong> Windows desktop application (including both the standalone portable executable <code>AlphaCloudSync.exe</code> and the Windows Setup installer <code>AlphaCloudSync-Setup-x64.exe</code>) distributed by <strong>Alpha Algorithms Company</strong> under the MIT License.
+        </p>
+        <p>
+          Because AlphaCloudSync runs entirely on your local Windows computer without any publisher-hosted cloud backend, Alpha Algorithms Company does not collect, store, sell, rent, or have access to your personal files, Google account tokens, folder paths, or activity logs.
+        </p>
+      </section>
+
+      <section id="credentials">
+        <h2>2. Credentials &amp; Authentication</h2>
+        <ul>
+          <li><strong>Local Loopback Google OAuth 2.0:</strong> Connecting a Google Drive account uses <code>rclone</code>'s local loopback OAuth flow (<code>http://127.0.0.1</code>) directly between your web browser, local <code>rclone</code>, and Google's OAuth servers.</li>
+          <li><strong>Local Token Storage:</strong> OAuth access tokens, refresh tokens, and remote configuration are stored strictly on your Windows device inside <code>%APPDATA%\rclone\rclone.conf</code>. AlphaCloudSync never transmits these tokens to Alpha Algorithms Company or any third-party relay server.</li>
+          <li><strong>Optional Personal OAuth Credentials (Faster Mode):</strong> If you choose to supply your own Google Cloud Desktop OAuth Client ID and Client Secret in Settings, those credentials are saved solely inside your local <code>%APPDATA%\rclone\rclone.conf</code> file.</li>
+          <li><strong>Non-Secret Account Display Metadata:</strong> To render account cards and quota indicators without blocking startup, AlphaCloudSync caches non-secret account display metadata (such as your connected Google email address, display label, and storage quota summary) locally in <code>%LOCALAPPDATA%\AlphaCloudSync\ui-account-cache.json</code> and <code>%APPDATA%\AlphaCloudSync\account-prefs.json</code>.</li>
+        </ul>
+      </section>
+
+      <section id="cloud-data-flows">
+        <h2>3. Cloud Data Flows</h2>
+        <p>AlphaCloudSync initiates network traffic strictly for the following user-driven purposes:</p>
+        <ul>
+          <li><strong>Google Drive Backup, Sync, Preview, Restore &amp; Cloud-to-Cloud Transfer:</strong> When you run a manual sync, preview (dry-run), restore, real-time auto-sync, scheduled task, or direct cloud-to-cloud transfer, <code>rclone</code> communicates directly over HTTPS/TLS with Google Drive APIs. Depending on the operation, this transmits file contents and file metadata (filenames, relative directory paths, file sizes, modification timestamps, and MD5 checksums) between your local folders and your Google Drive account.</li>
+          <li><strong>Virtual Mounted Drives (Explorer Integration):</strong> When you mount one or more Google Drive accounts as a Windows drive letter (Standalone or Unified <code>:combine:</code> mode via <code>rclone mount</code> and WinFsp), directory listings and file reads/writes are streamed directly between your device and Google Drive over HTTPS/TLS.</li>
+          <li><strong>Optional Update Checks &amp; Dependency Downloads:</strong> On startup and when clicking <em>Check for Updates</em>, AlphaCloudSync sends a read-only HTTPS GET request to GitHub's public releases API (<code>https://api.github.com/repos/AlphaAlgos/AlphaCloudSync/releases/latest</code>) with header <code>User-Agent: AlphaCloudSync/&lt;version&gt;</code>. If you approve an update (or if portable <code>rclone</code> must be downloaded on first setup), binaries and <code>SHA256SUMS</code> files are downloaded directly from GitHub Releases and verified fail-closed via SHA-256 before execution.</li>
+          <li><strong>Zero Telemetry:</strong> AlphaCloudSync does not include telemetry, behavioral analytics, advertising SDKs, or remote crash-reporting endpoints.</li>
+        </ul>
+      </section>
+
+      <section id="local-caches-logs">
+        <h2>4. Local Caches, Profiles &amp; Logs</h2>
+        <p>All operational data created by AlphaCloudSync is stored locally on your Windows PC:</p>
+        <table>
+          <thead>
+            <tr>
+              <th>Local Path</th>
+              <th>Contents &amp; Purpose</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>%APPDATA%\rclone\rclone.conf</code></td>
+              <td>Google Drive OAuth tokens, remote definitions, and optional user-supplied Google Cloud OAuth Client ID/Secret.</td>
+            </tr>
+            <tr>
+              <td><code>%APPDATA%\AlphaCloudSync\</code></td>
+              <td>Application settings (<code>settings.json</code>), per-account preferences (<code>account-prefs.json</code>), mounted drive state (<code>mounts-state.json</code>), scheduled backup status (<code>backup-health.json</code>), custom exclusion filters, and per-account sync profiles (<code>profiles\folders-*.json</code>, <code>profiles\last-summary-*.json</code>, and <code>profiles\email-archive\</code>).</td>
+            </tr>
+            <tr>
+              <td><code>%LOCALAPPDATA%\AlphaCloudSync\logs\</code></td>
+              <td>Persistent activity log (<code>AlphaCloudSync.log</code>) recording sync timestamps, uploaded/archived relative paths, and error diagnostics to help you troubleshoot jobs.</td>
+            </tr>
+            <tr>
+              <td><code>%LOCALAPPDATA%\AlphaCloudSync\vfs-cache\</code></td>
+              <td>Temporary Virtual File System (VFS) read/write cache used by <code>rclone mount</code> for mounted drives (<code>--vfs-cache-mode writes</code> for Online Only, or <code>full</code> for Offline Copy).</td>
+            </tr>
+            <tr>
+              <td><code>%LOCALAPPDATA%\AlphaCloudSync\restore-backups\</code></td>
+              <td>Automatic safety copies of any local files that would otherwise be overwritten during a Restore operation.</td>
+            </tr>
+            <tr>
+              <td><code>%LOCALAPPDATA%\AlphaCloudSync\</code> (other files)</td>
+              <td>Extracted runtime modules (<code>runtime\</code>), portable <code>rclone</code> binary (<code>bin\</code>), non-secret UI display cache (<code>ui-account-cache.json</code>), and atomic Explorer context-menu IPC queue (<code>ipc-queue\</code>).</td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section id="retention-deletion">
+        <h2>5. Data Retention &amp; Deletion</h2>
+        <ul>
+          <li><strong>Local Retention:</strong> AlphaCloudSync retains local settings, profiles, caches, and logs on your Windows PC solely until you clear or delete them. Alpha Algorithms Company holds no copies of your data.</li>
+          <li><strong>Cloud Safe Archive Retention:</strong> When the default <strong>Safe Archive</strong> delete policy is active, overwritten or deleted files on Google Drive are moved into <code>_CloudSync_Trash_Archive/&lt;timestamp&gt;</code> inside your own Google Drive rather than permanently deleted. You can purge archives older than 30 days at any time using <em>Drive &amp; Storage &rarr; Clean Old Archive (30d+)</em>, or delete them manually in Google Drive.</li>
+          <li><strong>Restore Backups &amp; VFS Cache:</strong> Overwrite safety copies in <code>%LOCALAPPDATA%\AlphaCloudSync\restore-backups\</code> and VFS caches in <code>%LOCALAPPDATA%\AlphaCloudSync\vfs-cache\</code> remain locally until you delete them or unmount/clear cache.</li>
+          <li><strong>Complete Local Erasure:</strong> To permanently delete all data stored by AlphaCloudSync on your device, unmount active drives, uninstall AlphaCloudSync (or delete <code>AlphaCloudSync.exe</code>), and remove:
+            <code>%APPDATA%\AlphaCloudSync</code>, <code>%LOCALAPPDATA%\AlphaCloudSync</code>, and (if you do not use <code>rclone</code> for other tools) <code>%APPDATA%\rclone</code>.</li>
+        </ul>
+      </section>
+
+      <section id="account-removal">
+        <h2>6. Account Removal &amp; Access Revocation</h2>
+        <ul>
+          <li><strong>Disconnect Inside AlphaCloudSync:</strong> Open <em>Settings &rarr; Accounts &amp; Connections</em> and click <strong>Sign Out / Disconnect</strong> on any account. This removes the active Google Drive remote from AlphaCloudSync and clears its active connection.</li>
+          <li><strong>Removing Archived Local Profile Snapshots:</strong> When you sign out, AlphaCloudSync saves a local folder-configuration snapshot under <code>%APPDATA%\AlphaCloudSync\profiles\email-archive\</code> so your folder selections can be restored if you sign back in later. To erase this snapshot permanently, delete the file matching your email inside <code>%APPDATA%\AlphaCloudSync\profiles\email-archive\</code>.</li>
+          <li><strong>Revoking Google OAuth Access:</strong> You may revoke OAuth authorization at any time directly from your Google Account at <a href="https://myaccount.google.com/permissions" rel="noopener noreferrer">https://myaccount.google.com/permissions</a> and remove the corresponding section from <code>%APPDATA%\rclone\rclone.conf</code>.</li>
+        </ul>
+      </section>
+
+      <section id="subprocessors">
+        <h2>7. Subprocessors &amp; Third-Party Services</h2>
+        <p>
+          Alpha Algorithms Company does not operate backend servers for AlphaCloudSync and does not engage third-party subprocessors to receive or process user data on our behalf. When you use AlphaCloudSync, your device communicates directly with the following independent external services:
+        </p>
+        <table>
+          <thead>
+            <tr>
+              <th>External Service / Provider</th>
+              <th>Role</th>
+              <th>Data Exchanged Directly from Your PC</th>
+              <th>Provider Policy</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Google LLC</strong> (Google Drive API &amp; Google OAuth 2.0)</td>
+              <td>User-chosen cloud storage provider</td>
+              <td>OAuth authorization, file contents, file metadata, Drive quota, and folder/trash actions</td>
+              <td><a href="https://policies.google.com/privacy" rel="noopener noreferrer">Google Privacy Policy</a></td>
+            </tr>
+            <tr>
+              <td><strong>GitHub, Inc.</strong> (GitHub Releases &amp; API)</td>
+              <td>Public software update &amp; portable <code>rclone</code> distribution</td>
+              <td>Standard HTTPS metadata (IP address, <code>User-Agent: AlphaCloudSync/&lt;version&gt;</code>) for read-only release checks and verified downloads</td>
+              <td><a href="https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement" rel="noopener noreferrer">GitHub Privacy Statement</a></td>
+            </tr>
+          </tbody>
+        </table>
+        <p>
+          <strong>Local Open-Source Components:</strong> AlphaCloudSync orchestrates <a href="https://rclone.org/" rel="noopener noreferrer">rclone</a> and <a href="https://winfsp.dev/" rel="noopener noreferrer">WinFsp</a> locally on your Windows machine. Neither component sends telemetry to Alpha Algorithms Company.
+        </p>
+      </section>
+
+      <section id="user-controls">
+        <h2>8. User Controls</h2>
+        <p>You retain complete, granular control over how AlphaCloudSync handles your folders and accounts:</p>
+        <ul>
+          <li><strong>Selective Folder Sync &amp; Exclusions:</strong> Choose exact local folders to include or exclude, and configure per-account JSON skip rules (<code>excludeDirectories</code> / <code>excludeFiles</code>) or manual multi-select exclusions.</li>
+          <li><strong>Delete Policies:</strong> Choose between <em>Safe Archive</em> (default), <em>Copy-Only</em> (never deletes remote files), or <em>Exact Match (Strict Mirror)</em> with configurable delete safety limits.</li>
+          <li><strong>Sync &amp; Background Activity:</strong> Toggle <em>Real-Time Auto-Sync</em> ON/OFF (OFF by default), configure or disable Windows Task Scheduler jobs, or pause all syncing in one click via System Tray <em>Global Pause</em>.</li>
+          <li><strong>Virtual Drive &amp; Cache Controls:</strong> Mount, unmount, or hide individual accounts, choose <em>Online Only</em> vs. <em>Offline Copy</em> cache modes, and select <em>My Drive Only</em>, <em>My Computer Only</em>, or <em>Both</em>.</li>
+          <li><strong>Notifications &amp; Shell Integration:</strong> Independently toggle master notifications, 4 notification categories, Desktop Cloud Island, folder badges, and Windows Explorer right-click menu integration.</li>
+          <li><strong>Custom OAuth Credentials &amp; Direct File Access:</strong> Supply or remove your own Google Cloud OAuth credentials at any time, inspect your human-readable local log file (<code>AlphaCloudSync.log</code>), or manually delete any local cache or profile file.</li>
+        </ul>
+      </section>
+
+      <section id="security">
+        <h2>9. Security Measures</h2>
+        <ul>
+          <li><strong>Transport Encryption:</strong> All communications with Google Drive APIs and GitHub Releases occur over HTTPS/TLS.</li>
+          <li><strong>Fail-Closed Integrity Verification:</strong> Self-updates and portable <code>rclone</code> downloads verify cryptographic SHA-256 checksums and abort automatically on any mismatch or missing checksum file.</li>
+          <li><strong>Data-Loss Protection:</strong> Includes a filter-aware empty-source guard, fail-closed handling of missing/corrupt exclusion rules or settings, overwrite-protected Safe Restore backups, mount PID identity verification, and atomic Explorer IPC queuing.</li>
+          <li><strong>Open-Source Auditability &amp; Security Policy:</strong> The full source code and automated 33-check security test suite are publicly auditable at <a href="https://github.com/AlphaAlgos/AlphaCloudSync" rel="noopener noreferrer">github.com/AlphaAlgos/AlphaCloudSync</a>. Technical security controls are documented separately in <a href="https://github.com/AlphaAlgos/AlphaCloudSync/blob/main/SECURITY.md" rel="noopener noreferrer">SECURITY.md</a>.</li>
+          <li><strong>Vulnerability Reporting:</strong> Report security or privacy vulnerabilities privately via <a href="https://github.com/AlphaAlgos/AlphaCloudSync/security/advisories/new" rel="noopener noreferrer">GitHub Security Advisories</a>.</li>
+        </ul>
+      </section>
+
+      <section id="updates-contact">
+        <h2>10. Policy Changes &amp; Contact</h2>
+        <p>
+          Material changes to this Privacy Policy will be published at this canonical URL (<code>https://alphaalgos.github.io/AlphaCloudSync/privacy.html</code>) and tracked in the public repository history at <a href="https://github.com/AlphaAlgos/AlphaCloudSync/blob/main/PRIVACY.md" rel="noopener noreferrer">PRIVACY.md</a> with an updated effective date.
+        </p>
+        <p>
+          <strong>Contact &amp; Privacy Inquiries:</strong><br>
+          Publisher: Alpha Algorithms Company<br>
+          Support &amp; Privacy Questions: <a href="https://github.com/AlphaAlgos/AlphaCloudSync/issues" rel="noopener noreferrer">https://github.com/AlphaAlgos/AlphaCloudSync/issues</a><br>
+          Private Security &amp; Privacy Disclosures: <a href="https://github.com/AlphaAlgos/AlphaCloudSync/security/advisories/new" rel="noopener noreferrer">https://github.com/AlphaAlgos/AlphaCloudSync/security/advisories/new</a>
+        </p>
+      </section>
+    </div>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      &copy; 2026 Alpha Algorithms Company &middot; AlphaCloudSync (MIT License) &middot;
+      <a href="./">Project Home</a> &middot;
+      <a href="https://github.com/AlphaAlgos/AlphaCloudSync">GitHub Repository</a> &middot;
+      <a href="https://github.com/AlphaAlgos/AlphaCloudSync/blob/main/SECURITY.md">Security Policy</a>
+    </div>
+  </footer>
+</body>
+</html>
