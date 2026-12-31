@@ -2,6 +2,12 @@
 
 All notable changes to **AlphaCloudSync** are documented in this file.
 
+## [1.2.15] - 2026-12-31
+### Fixed
+- **True native process identity & Task Manager icon (`In-Process STA PowerShell Host`):** `AlphaCloudSync.exe` now hosts the PowerShell/WPF Studio directly in-process via `System.Management.Automation` on its own `[STAThread]` (with Per-Monitor V2 DPI awareness and `PSHost` exit-code propagation) instead of spawning a child `powershell.exe` window process. Windows Task Manager now displays **AlphaCloudSync** with its official icon (zero `powershell.exe` window process).
+- **Eliminated stale `AlphaCloudSync v1.0.0` Windows 11 system tray cache (`Sync-WindowsNotifyIconCache`):** initializes `NotifyIcon.Text` to a timeless `"AlphaCloudSync"` before setting `Visible = $true` (then updates to `"AlphaCloudSync v$AppVersion"`), and automatically cleans legacy `powershell.exe` / stale-version `HKCU:\Control Panel\NotifyIconSettings` entries on startup.
+- **Live, accurate, strictly monotonic scanning & checking progress (`Compute-LiveFolderProgress`):** parses rclone's live `Checks:`, `Listed`, `Checking:`, and `Elapsed time:` stats every tick, persists per-folder `LastListedCount` for accurate repeat indexing, smoothly transitions from Indexing → Checking → Transferring without freezing at `0.0%` or jumping backwards, and adds localized live scan/check telemetry across all 7 languages.
+
 ## [1.2.14] - 2026-12-25
 ### Fixed
 - **Accurate live upload queue & active count (`UI.SyncAndHandlers.ps1`):** parses only the single latest `Transferring:` snapshot from rclone's log tail instead of summing across 8+ historical stats blocks, eliminating inflated `Active: 32` counts and retiring finished/stale `0%` and `99.9%` zombie rows immediately.

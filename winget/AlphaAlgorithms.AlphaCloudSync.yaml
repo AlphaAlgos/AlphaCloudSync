@@ -1,5 +1,5 @@
 PackageIdentifier: AlphaAlgorithms.AlphaCloudSync
-PackageVersion: 1.2.14
+PackageVersion: 1.2.15
 PackageLocale: en-US
 Publisher: Alpha Algorithms Company
 PublisherUrl: https://github.com/AlphaAlgos
@@ -27,8 +27,8 @@ Tags:
 Installers:
   - Architecture: x64
     InstallerType: portable
-    InstallerUrl: https://github.com/AlphaAlgos/AlphaCloudSync/releases/download/v1.2.14/AlphaCloudSync.exe
-    InstallerSha256: 3FED49C18C350795110EB025348C3794B7CB73655F2D955DC9A7226DAE51C1FC
+    InstallerUrl: https://github.com/AlphaAlgos/AlphaCloudSync/releases/download/v1.2.15/AlphaCloudSync.exe
+    InstallerSha256: C18F90119C544D2CB4347F2F32FC01E1F82B405D2268F742012C8E9039F98BFF
     Commands:
       - AlphaCloudSync
 ManifestType: singleton

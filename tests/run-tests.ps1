@@ -1018,6 +1018,68 @@ try {
     $accOk = $hasLatestSnap -and $hasRetire -and $hasBytePct
     Add-TestResult "T33" "Live Upload Accuracy (Latest Snapshot, Zombie Retire & Byte %)" $accOk "LatestSnap=$hasLatestSnap Retire=$hasRetire TrueBytePct=$hasBytePct"
 } catch { Add-TestResult "T33" "Live Upload Accuracy (Latest Snapshot, Zombie Retire & Byte %)" $false $_.Exception.Message }
+
+# T34: In-Process PowerShell STA Host (Task Manager Icon Identity) & NotifyIcon Cache Cleanup
+try {
+    $buildSrc  = [System.IO.File]::ReadAllText((Join-Path $ProjectRoot "build\build-release.ps1"), [System.Text.Encoding]::UTF8)
+    $csSrc     = [System.IO.File]::ReadAllText((Join-Path $ProjectRoot "src\AlphaCloudSyncLauncher.cs"), [System.Text.Encoding]::UTF8)
+    $shellSrc  = [System.IO.File]::ReadAllText((Join-Path $ProjectRoot "src\modules\Core.Shell.ps1"), [System.Text.Encoding]::UTF8)
+    $entrySrc  = [System.IO.File]::ReadAllText((Join-Path $ProjectRoot "src\AlphaCloudSync.ps1"), [System.Text.Encoding]::UTF8)
+    $islSrc    = [System.IO.File]::ReadAllText((Join-Path $ProjectRoot "src\modules\UI.ShellAndIsland.ps1"), [System.Text.Encoding]::UTF8)
+
+    $smaRefOk  = ($buildSrc -match 'System\.Management\.Automation\.dll') -and ($buildSrc -match '/reference:`"\$SmaDll`"')
+    $inProcOk  = ($csSrc -match 'RunScriptInProcess') -and ($csSrc -match 'class AlphaPowerShellHost') -and ($csSrc -match 'ApartmentState\.STA') -and ($csSrc -match 'PSThreadOptions\.UseCurrentThread') -and ($csSrc -match 'new AuthorizationManager') -and ($csSrc -match 'SetProcessDpiAwarenessContext') -and ($csSrc -match 'SetProcessDPIAware')
+    $trayClean = ($islSrc -match '\$script:TrayIcon\.Text = "AlphaCloudSync"\r?\n\$script:TrayIcon\.Visible = \$true\r?\n\$script:TrayIcon\.Text = "AlphaCloudSync v\$AppVersion"')
+    $cacheSync = ($shellSrc -match 'function Sync-WindowsNotifyIconCache') -and ($shellSrc -match 'NotifyIconSettings') -and ($entrySrc -match 'Sync-WindowsNotifyIconCache')
+    $t34 = $smaRefOk -and $inProcOk -and $trayClean -and $cacheSync
+    Add-TestResult "T34" "In-Process STA Host, Task Manager Icon & NotifyIcon Cache" $t34 "SmaRef=$smaRefOk InProcSTA=$inProcOk TrayCleanInit=$trayClean CacheSync=$cacheSync"
+} catch { Add-TestResult "T34" "In-Process STA Host, Task Manager Icon & NotifyIcon Cache" $false $_.Exception.Message }
+
+# T35: Live Scan/Index/Check Progress Parsing & Monotonic Progression
+try {
+    $progNode = $script:CombinedSrcAst.Find({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Compute-LiveFolderProgress' }, $true)
+    if ($null -eq $progNode) { throw "Function 'Compute-LiveFolderProgress' not found" }
+    Invoke-Expression $progNode.Extent.Text
+
+    # 1. Indexing advances smoothly (with and without ExpectedListed)
+    $i1 = Compute-LiveFolderProgress -ListedCount 18 -ExpectedListed 0
+    $i2 = Compute-LiveFolderProgress -ListedCount 5318 -ExpectedListed 0 -PreviousScanPeakPct $i1.ScanPeakPct
+    $i3 = Compute-LiveFolderProgress -ListedCount 57718 -ExpectedListed 0 -PreviousScanPeakPct $i2.ScanPeakPct
+    $idxAutoOk = ($i1.Phase -eq "Indexing") -and ($i1.FolderPct -gt 0) -and ($i2.FolderPct -gt $i1.FolderPct) -and ($i3.FolderPct -gt $i2.FolderPct) -and ($i3.FolderPct -le 18.0)
+
+    $k1 = Compute-LiveFolderProgress -ListedCount 10000 -ExpectedListed 70000
+    $k2 = Compute-LiveFolderProgress -ListedCount 57718 -ExpectedListed 70000 -PreviousScanPeakPct $k1.ScanPeakPct
+    $idxKnownOk = ($k1.FolderPct -gt 0) -and ($k2.FolderPct -gt $k1.FolderPct) -and ($k2.FolderPct -le 18.0)
+
+    # 2. Checking advances linearly; DryRun reaches up to 99.9%
+    $c1 = Compute-LiveFolderProgress -ListedCount 73057 -ChecksDone 1240 -ChecksTotal 6223 -ChecksPct 20 -PreviousScanPeakPct $k2.ScanPeakPct -IsPreviewOnly $false
+    $c2 = Compute-LiveFolderProgress -ListedCount 73057 -ChecksDone 6223 -ChecksTotal 6223 -ChecksPct 100 -PreviousScanPeakPct $c1.ScanPeakPct -IsPreviewOnly $false
+    $cDry = Compute-LiveFolderProgress -ListedCount 73057 -ChecksDone 6223 -ChecksTotal 6223 -ChecksPct 100 -PreviousScanPeakPct 25.0 -IsPreviewOnly $true -ProcessExited $false
+    $chkOk = ($c1.Phase -eq "Checking") -and ($c1.FolderPct -gt $k2.FolderPct) -and ($c2.FolderPct -gt $c1.FolderPct) -and ($c2.FolderPct -eq 35.0) -and ($cDry.FolderPct -eq 99.9)
+
+    # 3. Transition to Transfer never jumps backwards and stays <= 99.9 while running
+    $t0 = Compute-LiveFolderProgress -FilesDone 0 -FilesTotal 10 -BytePct 0 -PreviousScanPeakPct 30.0 -ProcessExited $false
+    $t50 = Compute-LiveFolderProgress -FilesDone 5 -FilesTotal 10 -BytePct 50 -PreviousScanPeakPct 30.0 -ProcessExited $false
+    $t100 = Compute-LiveFolderProgress -FilesDone 10 -FilesTotal 10 -BytePct 100 -PreviousScanPeakPct 30.0 -ProcessExited $false
+    $monoOk = ($t0.FolderPct -eq 30.0) -and ($t50.FolderPct -eq 65.0) -and ($t100.FolderPct -eq 99.9)
+
+    # 4. All 7 locale files contain the 6 new scan/check keys
+    $reqKeys = @("progressIndexing", "progressChecking", "countersIndexing", "countersChecking", "liveScanMeta", "liveCheckMeta")
+    $locsOk = $true
+    foreach ($lf in (Get-ChildItem -LiteralPath (Join-Path $ProjectRoot "locales") -Filter "*.json" -File)) {
+        $lo = [System.IO.File]::ReadAllText($lf.FullName, [System.Text.Encoding]::UTF8) | ConvertFrom-Json
+        foreach ($rk in $reqKeys) {
+            if (-not $lo.PSObject.Properties[$rk] -or [string]::IsNullOrWhiteSpace([string]$lo.$rk)) { $locsOk = $false }
+        }
+    }
+
+    # 5. UI.SyncAndHandlers.ps1 parses Checks:, Listed, Elapsed time: and persists LastListedCount
+    $syncUi = [System.IO.File]::ReadAllText((Join-Path $ProjectRoot "src\modules\UI.SyncAndHandlers.ps1"), [System.Text.Encoding]::UTF8)
+    $parseOk = ($syncUi -match 'Checks:') -and ($syncUi -match 'Elapsed time:') -and ($syncUi -match 'Compute-LiveFolderProgress') -and ($syncUi -match 'LastListedCount')
+
+    $t35 = $idxAutoOk -and $idxKnownOk -and $chkOk -and $monoOk -and $locsOk -and $parseOk
+    Add-TestResult "T35" "Live Scan/Index/Check Progress & Monotonic Bar" $t35 "IdxAuto=$idxAutoOk IdxKnown=$idxKnownOk Check=$chkOk Monotonic=$monoOk Locales7=$locsOk Parse=$parseOk"
+} catch { Add-TestResult "T35" "Live Scan/Index/Check Progress & Monotonic Bar" $false $_.Exception.Message }
 $passedCount  = @($results | Where-Object { $_.Status -eq "PASS" }).Count
 $skippedCount = @($results | Where-Object { $_.Status -eq "SKIP" }).Count
 $failedCount  = @($results | Where-Object { $_.Status -eq "FAIL" }).Count

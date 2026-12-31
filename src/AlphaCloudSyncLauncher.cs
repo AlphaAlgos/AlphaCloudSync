@@ -1,12 +1,18 @@
 using System;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Text;
+using System.Globalization;
 using System.IO;
+using System.Management.Automation;
+using System.Management.Automation.Runspaces;
+using PsHost = System.Management.Automation.Host;
 using System.Reflection;
 using System.Runtime.InteropServices;
+using System.Security;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
@@ -456,6 +462,112 @@ namespace AlphaCloudSync
         [DllImport("user32.dll")]
         private static extern bool AllowSetForegroundWindow(int dwProcessId);
 
+        [DllImport("user32.dll")]
+        private static extern bool SetProcessDpiAwarenessContext(IntPtr dpiContext);
+
+        [DllImport("user32.dll")]
+        private static extern bool SetProcessDPIAware();
+
+        private static void EnableProcessDpiAwareness()
+        {
+            try
+            {
+                // DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2 = (HANDLE)-4
+                if (SetProcessDpiAwarenessContext(new IntPtr(-4))) return;
+            }
+            catch { }
+            try { SetProcessDPIAware(); } catch { }
+        }
+
+        private sealed class AlphaPowerShellRawUI : PsHost.PSHostRawUserInterface
+        {
+            private ConsoleColor _bg = ConsoleColor.Black;
+            private ConsoleColor _fg = ConsoleColor.Gray;
+            private PsHost.Coordinates _cursor = new PsHost.Coordinates(0, 0);
+            private PsHost.Coordinates _winPos = new PsHost.Coordinates(0, 0);
+            private PsHost.Size _bufSize = new PsHost.Size(120, 3000);
+            private PsHost.Size _winSize = new PsHost.Size(120, 40);
+            private string _title = "AlphaCloudSync";
+
+            public override ConsoleColor BackgroundColor { get { return _bg; } set { _bg = value; } }
+            public override PsHost.Size BufferSize { get { return _bufSize; } set { _bufSize = value; } }
+            public override PsHost.Coordinates CursorPosition { get { return _cursor; } set { _cursor = value; } }
+            public override int CursorSize { get { return 25; } set { } }
+            public override ConsoleColor ForegroundColor { get { return _fg; } set { _fg = value; } }
+            public override bool KeyAvailable { get { return false; } }
+            public override PsHost.Size MaxPhysicalWindowSize { get { return new PsHost.Size(240, 80); } }
+            public override PsHost.Size MaxWindowSize { get { return new PsHost.Size(240, 80); } }
+            public override PsHost.Coordinates WindowPosition { get { return _winPos; } set { _winPos = value; } }
+            public override PsHost.Size WindowSize { get { return _winSize; } set { _winSize = value; } }
+            public override string WindowTitle { get { return _title; } set { _title = value ?? "AlphaCloudSync"; } }
+            public override void FlushInputBuffer() { }
+            public override PsHost.BufferCell[,] GetBufferContents(PsHost.Rectangle rectangle) { return new PsHost.BufferCell[0, 0]; }
+            public override PsHost.KeyInfo ReadKey(PsHost.ReadKeyOptions options) { return new PsHost.KeyInfo(); }
+            public override void ScrollBufferContents(PsHost.Rectangle source, PsHost.Coordinates destination, PsHost.Rectangle clip, PsHost.BufferCell fill) { }
+            public override void SetBufferContents(PsHost.Coordinates origin, PsHost.BufferCell[,] contents) { }
+            public override void SetBufferContents(PsHost.Rectangle rectangle, PsHost.BufferCell fill) { }
+        }
+
+        private sealed class AlphaPowerShellHostUI : PsHost.PSHostUserInterface
+        {
+            private readonly bool _emitConsole;
+            private readonly AlphaPowerShellRawUI _rawUi = new AlphaPowerShellRawUI();
+
+            public AlphaPowerShellHostUI(bool emitConsole)
+            {
+                _emitConsole = emitConsole;
+            }
+
+            public override PsHost.PSHostRawUserInterface RawUI { get { return _rawUi; } }
+            public override string ReadLine() { return _emitConsole ? (Console.ReadLine() ?? "") : ""; }
+            public override SecureString ReadLineAsSecureString() { return new SecureString(); }
+            public override void Write(string value) { if (_emitConsole && value != null) Console.Write(value); }
+            public override void Write(ConsoleColor foregroundColor, ConsoleColor backgroundColor, string value) { Write(value); }
+            public override void WriteLine(string value) { if (_emitConsole) Console.WriteLine(value ?? ""); }
+            public override void WriteLine(ConsoleColor foregroundColor, ConsoleColor backgroundColor, string value) { WriteLine(value); }
+            public override void WriteErrorLine(string value) { if (_emitConsole) Console.Error.WriteLine(value ?? ""); }
+            public override void WriteDebugLine(string message) { }
+            public override void WriteProgress(long sourceId, ProgressRecord record) { }
+            public override void WriteVerboseLine(string message) { }
+            public override void WriteWarningLine(string message) { if (_emitConsole && !string.IsNullOrEmpty(message)) Console.Error.WriteLine("WARN: " + message); }
+            public override Dictionary<string, PSObject> Prompt(string caption, string message, Collection<PsHost.FieldDescription> descriptions) { return new Dictionary<string, PSObject>(); }
+            public override PSCredential PromptForCredential(string caption, string message, string userName, string targetName) { return null; }
+            public override PSCredential PromptForCredential(string caption, string message, string userName, string targetName, PSCredentialTypes allowedCredentialTypes, PSCredentialUIOptions options) { return null; }
+            public override int PromptForChoice(string caption, string message, Collection<PsHost.ChoiceDescription> choices, int defaultChoice) { return defaultChoice; }
+        }
+
+        private sealed class AlphaPowerShellHost : PsHost.PSHost
+        {
+            private readonly Guid _instanceId = Guid.NewGuid();
+            private readonly AlphaPowerShellHostUI _ui;
+            private readonly CultureInfo _culture = CultureInfo.CurrentCulture;
+            private readonly CultureInfo _uiCulture = CultureInfo.CurrentUICulture;
+
+            public bool ShouldExit { get; private set; }
+            public int ExitCode { get; private set; }
+
+            public AlphaPowerShellHost(bool emitConsole)
+            {
+                _ui = new AlphaPowerShellHostUI(emitConsole);
+            }
+
+            public override CultureInfo CurrentCulture { get { return _culture; } }
+            public override CultureInfo CurrentUICulture { get { return _uiCulture; } }
+            public override Guid InstanceId { get { return _instanceId; } }
+            public override string Name { get { return "AlphaCloudSyncHost"; } }
+            public override PsHost.PSHostUserInterface UI { get { return _ui; } }
+            public override Version Version { get { return Assembly.GetExecutingAssembly().GetName().Version ?? new Version(1, 0, 0, 0); } }
+            public override void EnterNestedPrompt() { }
+            public override void ExitNestedPrompt() { }
+            public override void NotifyBeginApplication() { }
+            public override void NotifyEndApplication() { }
+            public override void SetShouldExit(int exitCode)
+            {
+                ShouldExit = true;
+                ExitCode = exitCode;
+            }
+        }
+
         private static string EscapeJsonString(string input)
         {
             if (string.IsNullOrEmpty(input)) return "";
@@ -570,6 +682,7 @@ namespace AlphaCloudSync
         [STAThread]
         private static int Main(string[] args)
         {
+            EnableProcessDpiAwareness();
             try { SetCurrentProcessExplicitAppUserModelID(AppUserModelId); } catch { }
 
             bool isHeadlessCli = false;
@@ -771,57 +884,21 @@ namespace AlphaCloudSync
                     return 2;
                 }
 
-                string psArgs = BuildPowerShellArguments(mainScript, args);
-                ProcessStartInfo psi = new ProcessStartInfo();
-                psi.FileName = Path.Combine(
-                    Environment.GetFolderPath(Environment.SpecialFolder.System),
-                    "WindowsPowerShell", "v1.0", "powershell.exe"
-                );
-                if (!File.Exists(psi.FileName))
-                {
-                    psi.FileName = "powershell.exe";
-                }
-                psi.Arguments = psArgs;
-                psi.WorkingDirectory = runtimeRoot;
-                psi.UseShellExecute = false;
-                psi.CreateNoWindow = true;
-                psi.EnvironmentVariables["ALPHACLOUDSYNC_EXE_PATH"] = Assembly.GetExecutingAssembly().Location;
-                psi.EnvironmentVariables["ALPHACLOUDSYNC_RUNTIME_ROOT"] = runtimeRoot;
-                psi.EnvironmentVariables["ALPHACLOUDSYNC_VERSION"] = AppVersion;
-                if (!string.IsNullOrEmpty(splashStageFile))
-                {
-                    psi.EnvironmentVariables["ALPHACLOUDSYNC_SPLASH_FILE"] = splashStageFile;
-                    psi.EnvironmentVariables["ALPHACLOUDSYNC_SPLASH_UPDATE_FILE"] = splashUpdateFile;
-                }
-
                 if (isHeadlessCli)
                 {
                     try { if (!Console.IsOutputRedirected) attachedConsole = AttachConsole(-1); } catch { }
                     try { Console.OutputEncoding = new UTF8Encoding(false); } catch { }
-                    psi.RedirectStandardOutput = true;
-                    psi.RedirectStandardError = true;
-                    psi.StandardOutputEncoding = Encoding.UTF8;
-                    psi.StandardErrorEncoding = Encoding.UTF8;
-                    using (Process p = Process.Start(psi))
-                    {
-                        var outTask = p.StandardOutput.ReadToEndAsync();
-                        var errTask = p.StandardError.ReadToEndAsync();
-                        p.WaitForExit();
-                        string stdout = outTask.GetAwaiter().GetResult();
-                        string stderr = errTask.GetAwaiter().GetResult();
-                        if (!string.IsNullOrEmpty(stdout)) Console.Write(stdout);
-                        if (!string.IsNullOrEmpty(stderr)) Console.Error.Write(stderr);
-                        return p.ExitCode;
-                    }
                 }
-                else
+
+                try
                 {
-                    using (Process p = Process.Start(psi))
-                    {
-                        try { AllowSetForegroundWindow(p.Id); } catch { }
-                        p.WaitForExit();
-                        return p.ExitCode;
-                    }
+                    return RunScriptInProcess(mainScript, runtimeRoot, args, isHeadlessCli, splashStageFile, splashUpdateFile);
+                }
+                catch (Exception inProcEx)
+                {
+                    bool canFallback = (inProcEx is FileNotFoundException) || (inProcEx is TypeLoadException) || (inProcEx is BadImageFormatException);
+                    if (!canFallback) throw;
+                    return RunExternalPowerShellFallback(mainScript, runtimeRoot, args, isHeadlessCli, splashStageFile, splashUpdateFile);
                 }
             }
             catch (Exception ex)
@@ -939,6 +1016,162 @@ namespace AlphaCloudSync
                     {
                         try { extractMutex.ReleaseMutex(); } catch { }
                     }
+                }
+            }
+        }
+
+        private static int RunScriptInProcess(string mainScript, string runtimeRoot, string[] userArgs, bool isHeadlessCli, string splashStageFile, string splashUpdateFile)
+        {
+            Environment.SetEnvironmentVariable("ALPHACLOUDSYNC_EXE_PATH", Assembly.GetExecutingAssembly().Location);
+            Environment.SetEnvironmentVariable("ALPHACLOUDSYNC_RUNTIME_ROOT", runtimeRoot);
+            Environment.SetEnvironmentVariable("ALPHACLOUDSYNC_VERSION", AppVersion);
+            if (!string.IsNullOrEmpty(splashStageFile))
+            {
+                Environment.SetEnvironmentVariable("ALPHACLOUDSYNC_SPLASH_FILE", splashStageFile);
+                Environment.SetEnvironmentVariable("ALPHACLOUDSYNC_SPLASH_UPDATE_FILE", splashUpdateFile);
+            }
+            Environment.CurrentDirectory = runtimeRoot;
+
+            InitialSessionState iss = InitialSessionState.CreateDefault();
+            iss.AuthorizationManager = new AuthorizationManager("AlphaCloudSync");
+            AlphaPowerShellHost psHost = new AlphaPowerShellHost(isHeadlessCli);
+
+            using (Runspace rs = RunspaceFactory.CreateRunspace(psHost, iss))
+            {
+                rs.ApartmentState = ApartmentState.STA;
+                rs.ThreadOptions = PSThreadOptions.UseCurrentThread;
+                rs.Open();
+
+                using (PowerShell ps = PowerShell.Create())
+                {
+                    ps.Runspace = rs;
+                    ps.AddCommand(mainScript);
+
+                    for (int i = 0; i < userArgs.Length; i++)
+                    {
+                        string raw = userArgs[i] ?? "";
+                        if (string.Equals(raw, "--minimized", StringComparison.OrdinalIgnoreCase) || string.Equals(raw, "-Minimized", StringComparison.OrdinalIgnoreCase))
+                        {
+                            ps.AddParameter("Minimized", true);
+                        }
+                        else if (string.Equals(raw, "-AutoStartSync", StringComparison.OrdinalIgnoreCase))
+                        {
+                            ps.AddParameter("AutoStartSync", true);
+                        }
+                        else if (raw.StartsWith("-", StringComparison.Ordinal) && raw.Length > 1)
+                        {
+                            int colonIdx = raw.IndexOf(':');
+                            if (colonIdx > 1)
+                            {
+                                string pName = raw.Substring(1, colonIdx - 1);
+                                string pVal = raw.Substring(colonIdx + 1);
+                                ps.AddParameter(pName, pVal);
+                            }
+                            else
+                            {
+                                string pName = raw.Substring(1);
+                                if (i + 1 < userArgs.Length && userArgs[i + 1] != null && !userArgs[i + 1].StartsWith("-", StringComparison.Ordinal))
+                                {
+                                    ps.AddParameter(pName, userArgs[++i]);
+                                }
+                                else
+                                {
+                                    ps.AddParameter(pName, true);
+                                }
+                            }
+                        }
+                        else
+                        {
+                            ps.AddArgument(raw);
+                        }
+                    }
+
+                    Collection<PSObject> results = ps.Invoke();
+                    if (isHeadlessCli && results != null)
+                    {
+                        foreach (PSObject obj in results)
+                        {
+                            if (obj != null) Console.WriteLine(obj.ToString());
+                        }
+                    }
+                    if (ps.Streams != null && ps.Streams.Error != null && ps.Streams.Error.Count > 0)
+                    {
+                        StringBuilder errSb = new StringBuilder();
+                        foreach (ErrorRecord err in ps.Streams.Error)
+                        {
+                            if (err == null) continue;
+                            string line = err.ToString();
+                            if (isHeadlessCli) Console.Error.WriteLine(line);
+                            errSb.AppendLine(line);
+                        }
+                        if (!psHost.ShouldExit && errSb.Length > 0)
+                        {
+                            try
+                            {
+                                string logDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AlphaCloudSync", "logs");
+                                Directory.CreateDirectory(logDir);
+                                File.AppendAllText(Path.Combine(logDir, "AlphaCloudSync.log"), DateTime.Now.ToString("o") + Environment.NewLine + "[ERR] InProcessHost: " + errSb.ToString(), new UTF8Encoding(false));
+                            }
+                            catch { }
+                        }
+                    }
+
+                    if (psHost.ShouldExit) return psHost.ExitCode;
+                    return ps.HadErrors ? 1 : 0;
+                }
+            }
+        }
+
+        private static int RunExternalPowerShellFallback(string mainScript, string runtimeRoot, string[] userArgs, bool isHeadlessCli, string splashStageFile, string splashUpdateFile)
+        {
+            string psArgs = BuildPowerShellArguments(mainScript, userArgs);
+            ProcessStartInfo psi = new ProcessStartInfo();
+            psi.FileName = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.System),
+                "WindowsPowerShell", "v1.0", "powershell.exe"
+            );
+            if (!File.Exists(psi.FileName))
+            {
+                psi.FileName = "powershell.exe";
+            }
+            psi.Arguments = psArgs;
+            psi.WorkingDirectory = runtimeRoot;
+            psi.UseShellExecute = false;
+            psi.CreateNoWindow = true;
+            psi.EnvironmentVariables["ALPHACLOUDSYNC_EXE_PATH"] = Assembly.GetExecutingAssembly().Location;
+            psi.EnvironmentVariables["ALPHACLOUDSYNC_RUNTIME_ROOT"] = runtimeRoot;
+            psi.EnvironmentVariables["ALPHACLOUDSYNC_VERSION"] = AppVersion;
+            if (!string.IsNullOrEmpty(splashStageFile))
+            {
+                psi.EnvironmentVariables["ALPHACLOUDSYNC_SPLASH_FILE"] = splashStageFile;
+                psi.EnvironmentVariables["ALPHACLOUDSYNC_SPLASH_UPDATE_FILE"] = splashUpdateFile;
+            }
+
+            if (isHeadlessCli)
+            {
+                psi.RedirectStandardOutput = true;
+                psi.RedirectStandardError = true;
+                psi.StandardOutputEncoding = Encoding.UTF8;
+                psi.StandardErrorEncoding = Encoding.UTF8;
+                using (Process p = Process.Start(psi))
+                {
+                    var outTask = p.StandardOutput.ReadToEndAsync();
+                    var errTask = p.StandardError.ReadToEndAsync();
+                    p.WaitForExit();
+                    string stdout = outTask.GetAwaiter().GetResult();
+                    string stderr = errTask.GetAwaiter().GetResult();
+                    if (!string.IsNullOrEmpty(stdout)) Console.Write(stdout);
+                    if (!string.IsNullOrEmpty(stderr)) Console.Error.Write(stderr);
+                    return p.ExitCode;
+                }
+            }
+            else
+            {
+                using (Process p = Process.Start(psi))
+                {
+                    try { AllowSetForegroundWindow(p.Id); } catch { }
+                    p.WaitForExit();
+                    return p.ExitCode;
                 }
             }
         }

@@ -396,3 +396,23 @@ function Sync-WindowsUninstallVersion {
         }
     } catch {}
 }
+
+function Sync-WindowsNotifyIconCache {
+    try {
+        $notifyRoot = "HKCU:\Control Panel\NotifyIconSettings"
+        if (-not (Test-Path -LiteralPath $notifyRoot)) { return }
+        foreach ($sub in (Get-ChildItem -LiteralPath $notifyRoot -ErrorAction SilentlyContinue)) {
+            try {
+                $props = Get-ItemProperty -LiteralPath $sub.PSPath -ErrorAction SilentlyContinue
+                if ($null -eq $props) { continue }
+                $exe = [string]$props.ExecutablePath
+                $tip = [string]$props.InitialTooltip
+                if ($exe -match '(?i)\\powershell\.exe$' -and $tip -match '^AlphaCloudSync') {
+                    Remove-Item -LiteralPath $sub.PSPath -Recurse -Force -ErrorAction SilentlyContinue
+                } elseif ($exe -match '(?i)\\AlphaCloudSync\.exe$' -and $tip -match '^AlphaCloudSync\s+v\d+\.\d+\.\d+') {
+                    Set-ItemProperty -LiteralPath $sub.PSPath -Name "InitialTooltip" -Value "AlphaCloudSync" -Force -ErrorAction SilentlyContinue
+                }
+            } catch {}
+        }
+    } catch {}
+}

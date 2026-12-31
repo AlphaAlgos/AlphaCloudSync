@@ -85,6 +85,14 @@ if (Test-Path -LiteralPath $modulesRoot) {
     }
 }
 
+$SmaDll = Join-Path $env:WINDIR "Microsoft.NET\assembly\GAC_MSIL\System.Management.Automation\v4.0_3.0.0.0__31bf3856ad364e35\System.Management.Automation.dll"
+if (-not (Test-Path -LiteralPath $SmaDll)) {
+    $SmaDll = Get-ChildItem -Path (Join-Path $env:WINDIR "Microsoft.NET\assembly\GAC_MSIL\System.Management.Automation") -Recurse -Filter "System.Management.Automation.dll" -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty FullName
+}
+if ([string]::IsNullOrWhiteSpace($SmaDll) -or -not (Test-Path -LiteralPath $SmaDll)) {
+    throw "System.Management.Automation.dll was not found in the .NET Framework GAC."
+}
+
 $cscArgs = @(
     "/nologo",
     "/target:winexe",
@@ -92,6 +100,7 @@ $cscArgs = @(
     "/optimize+",
     "/reference:System.Windows.Forms.dll",
     "/reference:System.Drawing.dll",
+    "/reference:`"$SmaDll`"",
     "/win32icon:`"$IconFile`"",
     "/out:`"$OutExe`""
 )
