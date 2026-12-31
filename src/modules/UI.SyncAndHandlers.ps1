@@ -121,6 +121,9 @@ function Start-NextStudioJob {
     $script:BatchCurrentWeight  = [double]$job.Weight
     $script:CurrentFolder       = $job.FolderName
     $script:CurrentFolderPath   = $job.LocalPath
+    $script:CurrentJobExpectedListed = if ($job.PSObject.Properties["ExpectedListed"] -and [int]$job.ExpectedListed -gt 0) { [int]$job.ExpectedListed } else { 0 }
+    $script:CurrentJobLastListed = 0
+    $script:CurrentJobScanPeakPct = 0.0
     $script:ActiveJobLogFile    = $job.LogFile
     $script:ActiveFilesFromFile = if ($job.PSObject.Properties["FilesFromFile"]) { $job.FilesFromFile } else { $null }
     $script:ActiveTargetFiles   = if ($job.PSObject.Properties["TargetFiles"])   { $job.TargetFiles }   else { $null }
@@ -226,8 +229,9 @@ $timer.Add_Tick({
             $syncRem = if (-not [string]::IsNullOrWhiteSpace($script:SyncingRemote)) { $script:SyncingRemote } else { $script:ActiveRemote }
             $rt = Get-AccountRuntime -TargetRemote $syncRem
             $lines = Read-Utf8TailLines -Path $script:ActiveJobLogFile -MaxLines 85
-            $activeUploading = 0; $bytesRatioTxt = ""; $speedTxt = ""; $etaTxt = ""; $bytePct = -1.0; $filesDone = -1; $filesTotal = -1
-            $lastTransferringIdx = -1
+            $activeUploading = 0; $activeChecking = 0; $bytesRatioTxt = ""; $speedTxt = ""; $etaTxt = ""; $bytePct = -1.0; $filesDone = -1; $filesTotal = -1
+            $listedCount = 0; $checksDone = 0; $checksTotal = 0; $checksPct = -1.0; $elapsedTxt = ""
+            $lastTransferringIdx = -1; $lastCheckingIdx = -1
 
             for ($li = 0; $li -lt $lines.Count; $li++) {
                 $clean = $lines[$li].Trim()
@@ -253,10 +257,28 @@ $timer.Add_Tick({
                     }
                 } elseif ($clean -match '^Transferring:') {
                     $lastTransferringIdx = $li
+                } elseif ($clean -match '^Checking:') {
+                    $lastCheckingIdx = $li
+                } elseif ($clean -match '^Checks:\s+(\d+)\s*/\s*(\d+),\s*(\d+)%(?:,\s*Listed\s+(\d+))?') {
+                    $checksDone = [int]$Matches[1]; $checksTotal = [int]$Matches[2]; $checksPct = [double]$Matches[3]
+                    if ($Matches[4]) { $listedCount = [int]$Matches[4] }
+                } elseif ($clean -match '^Checks:\s+(\d+)\s*/\s*(\d+),\s*-(?:,\s*Listed\s+(\d+))?') {
+                    $checksDone = [int]$Matches[1]; $checksTotal = [int]$Matches[2]; $checksPct = -1.0
+                    if ($Matches[3]) { $listedCount = [int]$Matches[3] }
+                } elseif ($clean -match '^Elapsed time:\s*(.+)$') {
+                    $elapsedTxt = $Matches[1].Trim()
                 } elseif ($clean -match 'Transferred:\s+([^/]+/\s*[^,]+),\s*(\d+)%,\s*([^,]+/s),\s*ETA\s*(.+)$') {
                     $bytesRatioTxt = $Matches[1].Trim(); $bytePct = [double]$Matches[2]; $speedTxt = $Matches[3].Trim(); $etaTxt = $Matches[4].Trim()
                 } elseif ($clean -match 'Transferred:\s+(\d+)\s*/\s*(\d+),\s*(\d+)%') {
                     $filesDone = [int]$Matches[1]; $filesTotal = [int]$Matches[2]
+                }
+            }
+            if ($listedCount -gt $script:CurrentJobLastListed) { $script:CurrentJobLastListed = $listedCount }
+            if ($lastCheckingIdx -ge 0) {
+                for ($ci = $lastCheckingIdx + 1; $ci -lt $lines.Count; $ci++) {
+                    $cLine = $lines[$ci].Trim()
+                    if ([string]::IsNullOrWhiteSpace($cLine) -or $cLine -notmatch '^\*\s+') { break }
+                    $activeChecking++
                 }
             }
 
@@ -309,43 +331,78 @@ $timer.Add_Tick({
             }
 
             $folderPct = -1.0
+            $livePhase = "Starting"
+            $isPreviewOnlyJob = ($script:LastBatchMode -in @("DryRun", "RestorePreview"))
             if ($filesTotal -gt 0 -and $filesDone -ge 0) {
+                $livePhase = "Transfer"
                 $filePctExact = [math]::Round(($filesDone / [double]$filesTotal) * 100.0, 1)
                 $folderPct = if ($bytePct -ge 0) { [math]::Round([double]$bytePct, 1) } else { $filePctExact }
                 if ($folderPct -gt 99.9 -and $filesDone -lt $filesTotal) { $folderPct = 99.9 }
+                if ($script:CurrentJobScanPeakPct -gt 0) {
+                    $folderPct = [math]::Round($script:CurrentJobScanPeakPct + ((100.0 - $script:CurrentJobScanPeakPct) * ($folderPct / 100.0)), 1)
+                }
                 $script:LastFilesSummary = "$filesDone / $filesTotal"
                 $rt.LastFilesSummary = $script:LastFilesSummary
                 $rt.CountersText = LF "countersProgress" @((Wrap-Ltr "$filesDone / $filesTotal"), $activeUploading)
             } elseif ($bytePct -ge 0) {
-                $folderPct = $bytePct; $script:LastFilesSummary = "$($rt.UploadedCount)"
+                $livePhase = "Transfer"
+                $folderPct = $bytePct
+                if ($script:CurrentJobScanPeakPct -gt 0) {
+                    $folderPct = [math]::Round($script:CurrentJobScanPeakPct + ((100.0 - $script:CurrentJobScanPeakPct) * ($folderPct / 100.0)), 1)
+                }
+                $script:LastFilesSummary = "$($rt.UploadedCount)"
                 $rt.LastFilesSummary = $script:LastFilesSummary
                 $rt.CountersText = LF "countersProgress" @($rt.UploadedCount, $activeUploading)
             } else {
-                $shownCnt = if ($script:LastBatchMode -in @("DryRun","RestorePreview")) { $rt.PreviewCount } else { $rt.UploadedCount }
-                $rt.CountersText = LF "countersProgress" @($shownCnt, $activeUploading)
+                $scanRes = Compute-LiveFolderProgress -ListedCount $script:CurrentJobLastListed -ExpectedListed $script:CurrentJobExpectedListed -ChecksDone $checksDone -ChecksTotal $checksTotal -ChecksPct $checksPct -FilesDone $filesDone -FilesTotal $filesTotal -BytePct $bytePct -PreviousScanPeakPct $script:CurrentJobScanPeakPct -IsPreviewOnly $isPreviewOnlyJob -ProcessExited ([bool]$script:ActiveProcess.HasExited)
+                $livePhase = $scanRes.Phase
+                $script:CurrentJobScanPeakPct = [double]$scanRes.ScanPeakPct
+                if ($scanRes.FolderPct -ge 0) { $folderPct = [double]$scanRes.FolderPct }
+                $elapsedDisp = if (-not [string]::IsNullOrWhiteSpace($elapsedTxt)) { $elapsedTxt } else { "0s" }
+                if ($livePhase -eq "Checking") {
+                    $rt.CountersText = LF "countersChecking" @((Wrap-Ltr "$checksDone / $checksTotal"), $activeChecking)
+                } elseif ($livePhase -eq "Indexing") {
+                    $rt.CountersText = LF "countersIndexing" @((Wrap-Ltr ("{0:N0}" -f $script:CurrentJobLastListed)), (Wrap-Ltr $elapsedDisp))
+                } else {
+                    $shownCnt = if ($isPreviewOnlyJob) { $rt.PreviewCount } else { $rt.UploadedCount }
+                    $rt.CountersText = LF "countersProgress" @($shownCnt, $activeUploading)
+                }
             }
 
             # Total bytes are not proof that Drive has committed all uploads. Keep
             # folder and batch progress below 100 until rclone exits successfully.
             if (-not $script:ActiveProcess.HasExited -and $folderPct -ge 100.0) { $folderPct = 99.9 }
 
+            $folderTag = LF "islandFolderProgress" @($script:BatchCurrentIndex, [math]::Max(1, $script:BatchTotalFolders), (Wrap-Ltr $script:CurrentFolder))
             if ($folderPct -ge 0) {
                 $overallPct = Compute-OverallBatchProgress -CompletedWeight $script:BatchCompletedWeight -CurrentWeight $script:BatchCurrentWeight -TotalWeight $script:BatchTotalWeight -CurrentFolderPct $folderPct
                 $script:LastOverallPct = $overallPct
                 $rt.LastOverallPct = $overallPct
-                $rt.ProgressPctText = ("{0:N1}%" -f $overallPct)
+                if ($livePhase -eq "Checking") {
+                    $rt.ProgressPctText = LF "progressChecking" @((Wrap-Ltr ("{0:N1}" -f $overallPct)), (Wrap-Ltr "$checksDone / $checksTotal"))
+                } elseif ($livePhase -eq "Indexing") {
+                    $rt.ProgressPctText = LF "progressIndexing" @((Wrap-Ltr ("{0:N1}" -f $overallPct)))
+                } else {
+                    $rt.ProgressPctText = ("{0:N1}%" -f $overallPct)
+                }
                 $trayTxt = "AlphaCloudSync $([math]::Round($overallPct))% ($($script:BatchCurrentIndex)/$($script:BatchTotalFolders))"
                 if ($trayTxt.Length -le 63) { $script:TrayIcon.Text = $trayTxt }
             }
             if (-not [string]::IsNullOrWhiteSpace($bytesRatioTxt)) {
                 $script:LastSpeedTxt = $speedTxt; $script:LastEtaTxt = $etaTxt
                 $rt.LastSpeedTxt = $speedTxt; $rt.LastEtaTxt = $etaTxt
-                $folderTag = LF "islandFolderProgress" @($script:BatchCurrentIndex, [math]::Max(1, $script:BatchTotalFolders), (Wrap-Ltr $script:CurrentFolder))
                 $rt.LiveTransferText = LF "liveTransferMeta" @($folderTag, (Wrap-Ltr $bytesRatioTxt), (Wrap-Ltr $speedTxt), (Wrap-Ltr $etaTxt))
+            } elseif ($livePhase -eq "Checking") {
+                $chkPctShow = if ($checksPct -ge 0) { [int]$checksPct } elseif ($checksTotal -gt 0) { [math]::Round(($checksDone / [double]$checksTotal) * 100) } else { 0 }
+                $elapsedDisp = if (-not [string]::IsNullOrWhiteSpace($elapsedTxt)) { $elapsedTxt } else { "0s" }
+                $rt.LiveTransferText = LF "liveCheckMeta" @($folderTag, (Wrap-Ltr "$checksDone / $checksTotal"), (Wrap-Ltr "$chkPctShow"), (Wrap-Ltr $elapsedDisp))
+            } elseif ($livePhase -eq "Indexing") {
+                $elapsedDisp = if (-not [string]::IsNullOrWhiteSpace($elapsedTxt)) { $elapsedTxt } else { "0s" }
+                $rt.LiveTransferText = LF "liveScanMeta" @($folderTag, (Wrap-Ltr ("{0:N0}" -f $script:CurrentJobLastListed)), (Wrap-Ltr $elapsedDisp))
             }
 
             if ($syncRem -eq $script:ActiveRemote) {
-                $BarSyncProgress.Value  = [math]::Max(1.0, [double]$rt.LastOverallPct)
+                $BarSyncProgress.Value  = [math]::Max(0.0, [double]$rt.LastOverallPct)
                 $TxtProgressPct.Text    = $rt.ProgressPctText
                 $TxtUploadCounters.Text = $rt.CountersText
                 $TxtLiveTransfer.Text   = $rt.LiveTransferText
@@ -388,6 +445,9 @@ $timer.Add_Tick({
                                         Add-FileActivityRow -State (L "feedStatePreview") -FileName "$($script:CurrentFolder)/$fN" -Details $detN -TargetRemote $syncRem -Priority 2 -IsPreview
                                     }
                                 }
+                            } elseif ($cl -match 'Listed\s+(\d+)') {
+                                $parsedL = [int]$Matches[1]
+                                if ($parsedL -gt $script:CurrentJobLastListed) { $script:CurrentJobLastListed = $parsedL }
                             } elseif ($code -ne 0 -and $cl -match 'ERROR|CRITICAL|Fatal|Failed') {
                                 $errDetail = $cl
                             }
@@ -413,6 +473,9 @@ $timer.Add_Tick({
                 foreach ($f in $folders) {
                     $sameFolder = if (-not [string]::IsNullOrWhiteSpace($script:CurrentFolderPath)) { $f.LocalPath -ieq $script:CurrentFolderPath } else { $f.Name -eq $script:CurrentFolder }
                     if ($sameFolder) {
+                        if ($code -eq 0 -and $script:CurrentJobLastListed -gt 0 -and -not $wasTargetedFilesSync) {
+                            $f | Add-Member -NotePropertyName "LastListedCount" -NotePropertyValue ([int]$script:CurrentJobLastListed) -Force
+                        }
                         if ($script:LastBatchMode -notin @("DryRun", "RestorePreview")) {
                             $f.LastStatus = if ($code -eq 0) { "Synced " + (Format-Time12h -DateTime (Get-Date)) } else { $friendlyErr.StatusToken }
                         }
@@ -535,6 +598,7 @@ function Start-StudioBatch {
         $script:JobSeq++
         $jobLog = Join-Path $env:TEMP "alphacloudsync_job_${PID}_$($script:JobSeq).log"
         $weight = if ([double]$f.LocalBytes -gt 0) { [double]$f.LocalBytes } else { 104857600.0 }
+        $expectedListed = if ($f.PSObject.Properties["LastListedCount"] -and [int]$f.LastListedCount -gt 0) { [int]$f.LastListedCount } else { 0 }
         $locArg = Format-WinArg $f.LocalPath
         $remArg = Format-WinArg "${targetRem}:$effRemote"
         $logArg = Format-WinArg $jobLog
@@ -544,10 +608,10 @@ function Start-StudioBatch {
             $localBak = Join-Path $RestoreBkDir "$(Get-SanitizedName $f.Name)\$dateStamp"
             New-Item -ItemType Directory -Path $localBak -Force | Out-Null
             $args = "copy $remArg $locArg --backup-dir $(Format-WinArg $localBak) $spdFlags $resilient --stats 1s -v --log-file $logArg $exFlag"
-            $queuedJobs += [PSCustomObject]@{ Remote = $targetRem; Title = (L "jobTitleRestore"); FolderName = $f.Name; LocalPath = $f.LocalPath; TargetMode = $f.TargetMode; RemotePath = $effRemote; Arguments = $args; LogFile = $jobLog; FilesFromFile = $null; Weight = $weight }
+            $queuedJobs += [PSCustomObject]@{ Remote = $targetRem; Title = (L "jobTitleRestore"); FolderName = $f.Name; LocalPath = $f.LocalPath; TargetMode = $f.TargetMode; RemotePath = $effRemote; Arguments = $args; LogFile = $jobLog; FilesFromFile = $null; Weight = $weight; ExpectedListed = $expectedListed }
         } elseif ($Mode -eq "RestorePreview") {
             $args = "copy $remArg $locArg --dry-run $spdFlags $resilient --stats 1s -v --log-file $logArg $exFlag"
-            $queuedJobs += [PSCustomObject]@{ Remote = $targetRem; Title = (L "jobTitleRestorePreview"); FolderName = $f.Name; LocalPath = $f.LocalPath; TargetMode = $f.TargetMode; RemotePath = $effRemote; Arguments = $args; LogFile = $jobLog; FilesFromFile = $null; Weight = $weight }
+            $queuedJobs += [PSCustomObject]@{ Remote = $targetRem; Title = (L "jobTitleRestorePreview"); FolderName = $f.Name; LocalPath = $f.LocalPath; TargetMode = $f.TargetMode; RemotePath = $effRemote; Arguments = $args; LogFile = $jobLog; FilesFromFile = $null; Weight = $weight; ExpectedListed = $expectedListed }
         } else {
             if (-not (Test-Path -LiteralPath $f.LocalPath)) { Write-StudioLog -Msg "[GUARD] Skipped missing local folder: $($f.LocalPath)" -TargetRemote $targetRem; continue }
             $dryFlag = if ($Mode -eq "DryRun") { "--dry-run" } else { "" }
@@ -593,7 +657,7 @@ function Start-StudioBatch {
                 $trash = "${targetRem}:_CloudSync_Trash_Archive/$dateStamp/$effRemote"
                 $args = "sync $locArg $remArg --backup-dir $(Format-WinArg $trash) --drive-use-trash=true $spdFlags $resilient $dryFlag --stats 1s -v --log-file $logArg $exFlag"
             }
-            $queuedJobs += [PSCustomObject]@{ Remote = $targetRem; Title = $titleTag; FolderName = $f.Name; LocalPath = $f.LocalPath; TargetMode = $f.TargetMode; RemotePath = $effRemote; Arguments = $args; LogFile = $jobLog; FilesFromFile = $null; Weight = $weight }
+            $queuedJobs += [PSCustomObject]@{ Remote = $targetRem; Title = $titleTag; FolderName = $f.Name; LocalPath = $f.LocalPath; TargetMode = $f.TargetMode; RemotePath = $effRemote; Arguments = $args; LogFile = $jobLog; FilesFromFile = $null; Weight = $weight; ExpectedListed = $expectedListed }
         }
     }
 

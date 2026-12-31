@@ -87,6 +87,9 @@ $script:ActiveJobLogFile     = $null
 $script:ActiveFilesFromFile  = $null
 $script:ActiveTargetFiles    = $null
 $script:CurrentFolderPath    = $null
+$script:CurrentJobExpectedListed = 0
+$script:CurrentJobLastListed = 0
+$script:CurrentJobScanPeakPct = 0.0
 $script:FoldersGridHydrated  = $false
 $script:IsActivityDotPulsing = $false
 $script:IsHandlingIpc        = $false
@@ -995,8 +998,9 @@ if (-not [string]::IsNullOrEmpty($AppIconPath) -and (Test-Path -LiteralPath $App
     try { $script:TrayIcon.Icon = New-Object System.Drawing.Icon($AppIconPath, 32, 32) }
     catch { $script:TrayIcon.Icon = New-Object System.Drawing.Icon($AppIconPath) }
 } else { $script:TrayIcon.Icon = [System.Drawing.SystemIcons]::Application }
-$script:TrayIcon.Text = "AlphaCloudSync v$AppVersion"
+$script:TrayIcon.Text = "AlphaCloudSync"
 $script:TrayIcon.Visible = $true
+$script:TrayIcon.Text = "AlphaCloudSync v$AppVersion"
 
 $trayMenu = New-Object System.Windows.Forms.ContextMenuStrip
 try {
@@ -1242,7 +1246,7 @@ function Switch-AccountActivityView {
         $GridActivity.ItemsSource = $rt.ActivityItems
 
         $isThisSyncing = ($script:IsSyncRunning -and $script:SyncingRemote -eq $script:ActiveRemote)
-        $BarSyncProgress.Value = if ($isThisSyncing) { [math]::Max(1.0, [double]$rt.LastOverallPct) } else { [double]$rt.LastOverallPct }
+        $BarSyncProgress.Value = if ($isThisSyncing) { [math]::Max(0.0, [double]$rt.LastOverallPct) } else { [double]$rt.LastOverallPct }
         $TxtProgressPct.Text = $rt.ProgressPctText
         $TxtUploadCounters.Text = if (-not [string]::IsNullOrWhiteSpace($rt.CountersText)) { $rt.CountersText } else { L "countersInitial" }
         $TxtLiveTransfer.Text = if (-not [string]::IsNullOrWhiteSpace($rt.LiveTransferText)) { $rt.LiveTransferText } else { L "statusIdle" }

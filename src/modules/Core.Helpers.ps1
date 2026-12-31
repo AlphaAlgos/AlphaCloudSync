@@ -99,6 +99,59 @@ function Compute-OverallBatchProgress {
     return [math]::Max(0.0, [math]::Min(100.0, $pct))
 }
 
+function Compute-LiveFolderProgress {
+    param(
+        [int]$ListedCount = 0,
+        [int]$ExpectedListed = 0,
+        [int]$ChecksDone = 0,
+        [int]$ChecksTotal = 0,
+        [double]$ChecksPct = -1.0,
+        [int]$FilesDone = -1,
+        [int]$FilesTotal = -1,
+        [double]$BytePct = -1.0,
+        [double]$PreviousScanPeakPct = 0.0,
+        [bool]$IsPreviewOnly = $false,
+        [bool]$ProcessExited = $false
+    )
+    $listCap  = if ($IsPreviewOnly) { 25.0 } else { 18.0 }
+    $checkCap = if ($IsPreviewOnly) { 99.9 } else { 35.0 }
+
+    if ($FilesTotal -gt 0 -or $BytePct -ge 0) {
+        $filePctExact = if ($FilesTotal -gt 0 -and $FilesDone -ge 0) { [math]::Round(($FilesDone / [double]$FilesTotal) * 100.0, 1) } else { 0.0 }
+        $transferPct = if ($BytePct -ge 0) { [math]::Round([double]$BytePct, 1) } else { $filePctExact }
+        if ($transferPct -gt 99.9 -and $FilesTotal -gt 0 -and $FilesDone -lt $FilesTotal) { $transferPct = 99.9 }
+        $scanBase = [math]::Max(0.0, [math]::Min($checkCap, $PreviousScanPeakPct))
+        $folderPct = [math]::Round($scanBase + ((100.0 - $scanBase) * ($transferPct / 100.0)), 1)
+        if (-not $ProcessExited -and $folderPct -ge 100.0) { $folderPct = 99.9 }
+        return [PSCustomObject]@{ Phase = "Transfer"; FolderPct = $folderPct; ScanPeakPct = $scanBase; TransferPct = $transferPct }
+    }
+
+    if ($ChecksTotal -gt 0) {
+        $chkFrac = if ($ChecksPct -ge 0) {
+            [math]::Max(0.0, [math]::Min(1.0, ($ChecksPct / 100.0)))
+        } else {
+            [math]::Max(0.0, [math]::Min(1.0, ($ChecksDone / [double]$ChecksTotal)))
+        }
+        $scanPct = [math]::Round($listCap + (($checkCap - $listCap) * $chkFrac), 1)
+        $peak = [math]::Max($PreviousScanPeakPct, $scanPct)
+        if (-not $ProcessExited -and $peak -ge 100.0) { $peak = 99.9 }
+        return [PSCustomObject]@{ Phase = "Checking"; FolderPct = $peak; ScanPeakPct = $peak; TransferPct = -1.0 }
+    }
+
+    if ($ListedCount -gt 0) {
+        $listFrac = if ($ExpectedListed -gt 0) {
+            [math]::Min(0.98, ($ListedCount / [double]$ExpectedListed))
+        } else {
+            1.0 - (1.0 / (1.0 + ($ListedCount / 8000.0)))
+        }
+        $scanPct = [math]::Max(0.5, [math]::Round($listCap * $listFrac, 1))
+        $peak = [math]::Max($PreviousScanPeakPct, $scanPct)
+        return [PSCustomObject]@{ Phase = "Indexing"; FolderPct = $peak; ScanPeakPct = $peak; TransferPct = -1.0 }
+    }
+
+    return [PSCustomObject]@{ Phase = "Starting"; FolderPct = -1.0; ScanPeakPct = $PreviousScanPeakPct; TransferPct = -1.0 }
+}
+
 function Compute-ClampedWindowBounds {
     param(
         [double]$WorkLeft,
