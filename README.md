@@ -269,7 +269,7 @@ AlphaCloudSync.exe --minimized
 AlphaCloudSync.exe -AutoStartSync
 ```
 
-Need a complete walkthrough of every view and setting? Read the **[Complete User Guide (`docs/USER_GUIDE.md`)](docs/USER_GUIDE.md)**.
+Need a complete walkthrough of every view and setting? Read the **[Complete User Guide (`docs/USER_GUIDE.md`)](docs/USER_GUIDE.md)**, **[Privacy Policy (`PRIVACY.md`)](https://alphaalgos.github.io/AlphaCloudSync/privacy.html)**, and **[Security Policy (`SECURITY.md`)](SECURITY.md)**.
 
 ---
 

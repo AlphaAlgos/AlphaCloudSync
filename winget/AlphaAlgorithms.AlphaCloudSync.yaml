@@ -7,6 +7,7 @@ PackageName: AlphaCloudSync
 PackageUrl: https://github.com/AlphaAlgos/AlphaCloudSync
 License: MIT
 LicenseUrl: https://github.com/AlphaAlgos/AlphaCloudSync/blob/main/LICENSE
+PrivacyUrl: https://alphaalgos.github.io/AlphaCloudSync/privacy.html
 ShortDescription: Lightweight Windows cloud backup, safe restore, and persistent Explorer virtual drive for Google Drive.
 Description: >-
   AlphaCloudSync is an open-source modular Windows desktop studio powered by Rclone and WinFsp.

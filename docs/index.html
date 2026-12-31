@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AlphaCloudSync — Open-Source Windows Cloud Storage Studio</title>
+  <meta name="description" content="Lightweight open-source (MIT) Windows desktop studio for Google Drive backup, safe restore, and persistent Explorer virtual drives.">
+  <style>
+    :root {
+      --bg: #080D17;
+      --surface: #0D1524;
+      --border: #1E3250;
+      --text: #E2E8F0;
+      --muted: #94A3B8;
+      --accent: #38BDF8;
+      --mint: #5EEAD4;
+      --heading: #F8FAFC;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 2rem 1.25rem;
+    }
+    .card {
+      max-width: 720px;
+      width: 100%;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 2.25rem 2rem;
+    }
+    .badge {
+      display: inline-block;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--mint);
+      background: #12243D;
+      border: 1px solid #1F3B61;
+      border-radius: 6px;
+      padding: 0.2rem 0.65rem;
+      margin-bottom: 0.9rem;
+    }
+    h1 { margin: 0 0 0.6rem; color: var(--heading); font-size: 2rem; }
+    p { color: var(--muted); line-height: 1.65; margin: 0 0 1.4rem; }
+    .links {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 0.85rem;
+    }
+    a.btn {
+      display: block;
+      text-align: center;
+      padding: 0.8rem 1rem;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #122036;
+      color: var(--heading);
+      text-decoration: none;
+      font-weight: 600;
+      font-size: 0.95rem;
+    }
+    a.btn.primary {
+      background: #0B4F71;
+      border-color: var(--accent);
+      color: #FFFFFF;
+    }
+    a.btn:hover { border-color: var(--accent); }
+    footer {
+      margin-top: 1.75rem;
+      padding-top: 1rem;
+      border-top: 1px solid var(--border);
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <div class="badge">Alpha Algorithms Company &middot; MIT Open Source</div>
+    <h1>AlphaCloudSync</h1>
+    <p>
+      Lightweight Windows desktop studio for Google Drive cloud backup, overwrite-protected safe restore, and persistent Windows Explorer virtual drives — powered by Rclone and WinFsp, with zero telemetry.
+    </p>
+    <div class="links">
+      <a class="btn primary" href="https://github.com/AlphaAlgos/AlphaCloudSync/releases/latest">Download Latest Release</a>
+      <a class="btn" href="./privacy.html">Privacy Policy</a>
+      <a class="btn" href="https://github.com/AlphaAlgos/AlphaCloudSync">GitHub Repository</a>
+      <a class="btn" href="https://github.com/AlphaAlgos/AlphaCloudSync/blob/main/SECURITY.md">Security Policy</a>
+      <a class="btn" href="https://github.com/AlphaAlgos/AlphaCloudSync/blob/main/docs/USER_GUIDE.md">User Guide</a>
+      <a class="btn" href="https://github.com/AlphaAlgos/AlphaCloudSync/issues">Support &amp; Issues</a>
+    </div>
+    <footer>
+      &copy; 2026 Alpha Algorithms Company &middot; Official Privacy Policy: <a style="color:#38BDF8" href="./privacy.html">privacy.html</a>
+    </footer>
+  </main>
+</body>
+</html>
